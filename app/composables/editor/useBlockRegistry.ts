@@ -4,6 +4,15 @@ export interface FieldConfig {
   key: string
   label: string
   type: 'text' | 'textarea' | 'url' | 'color' | 'select' | 'align' | 'toggle' | 'number' | 'image' | 'list' | 'column-order' | 'header' | 'button'
+    // Box of top-level backend categories: checkbox per category (all
+    // checked by default) + drag-and-drop order, stored as
+    // CategoryOverride[] (see CategoryPickerField.client.vue).
+    | 'category-picker'
+  // For type: 'category-picker' only — the block's <section> has NO
+  // data-headless-categories (Ru5-Dynamic-Navbar), so its category tree is
+  // built and labelled without atomicNames/headlessName, the same way
+  // loadDynamicNav builds that block's row.
+  plainCategoryNames?: boolean
   options?: string[]
   // Friendly display text for one or more `options` values — the option's
   // stored/submitted value never changes, only what the admin sees in the

@@ -1,11 +1,12 @@
-﻿import type { FieldConfig } from '../editor/useBlockRegistry'
+import type { FieldConfig } from '../editor/useBlockRegistry'
 import { fontField, fontCss } from '../editor/fontFields'
 import { icon } from '../useIconSvg'
 import { balanceBadgesDefaults, balanceBadgesFields, renderBalanceBadges } from '../useBalanceBadges'
 import type { BalanceBadgesData } from '../useBalanceBadges'
 import { socialIconHtml } from '../useSocialIcons'
+import type { CategoryOverride } from '../categories/categoryOverrides'
 import {
-  renderDynamicCategoriesRow, renderMegaFitCss,
+  renderDynamicCategoriesRow, renderMegaFitCss, renderStaticCategoriesRow, categoryPickerField,
   megaMenuHeaderDefaults, megaMenuHeaderFields, renderMegaMenuHeader,
   ru1FooterDefaults as layoutFooter1Defaults, ru1FooterFields as layoutFooter1Fields, renderRu1Footer as renderLayoutFooter1,
   ru1StatsDefaults, ru1StatsFields, renderRu1Stats,
@@ -50,7 +51,13 @@ export interface Ru1NavbarData extends BalanceBadgesData {
   // tree by loadDynamicNav — a second, independent way to show categories
   // alongside the "Categories" dropdown above (both can be on at once).
   showDynamicCategories: boolean
-  maxCategories: number
+  // No longer editable or used by the row (the "Edit Categories" checkboxes
+  // replace it); kept only so previously saved blocks stay type-valid.
+  maxCategories?: number
+  // Show/hide + order of the categories row's top-level items ("Edit
+  // Categories" in the editor). Empty = every category in backend order,
+  // exactly as before. See applyCategoryOverrides.
+  categoryOverrides: CategoryOverride[]
   // Text colour used INSIDE the white "Categories" dropdown popup only —
   // kept separate from linkColor below, which colours the nav bar's own
   // link text and would otherwise also recolour the dropdown's contents
@@ -115,7 +122,7 @@ export const ru1NavbarDefaults: Ru1NavbarData = {
   dynamicCategoriesFloating: true,
   dynamicCategoriesInline: false,
   showDynamicCategories: false,
-  maxCategories: 8,
+  categoryOverrides: [],
   categoryDropdownTextColor: '#111827',
   navLinksAlign: 'lower-left',
   linkColor: '#111827',
@@ -184,7 +191,14 @@ export const ru1NavbarFields: FieldConfig[] = [
   { key: 'dynamicCategoriesFloating', label: 'Dynamic Categories (Floating)', type: 'toggle', siteSpecific: true, cloneValue: false },
   { key: 'dynamicCategoriesInline', label: 'Dynamic Categories (Inline)', type: 'toggle', siteSpecific: true, cloneValue: false },
   { key: 'showDynamicCategories', label: 'Show Categories Row (one item per category)', type: 'toggle', siteSpecific: true, cloneValue: false },
-  { key: 'maxCategories', label: 'Max Categories Shown', type: 'number', placeholder: '8' },
+  // Categories row only (not the "Categories ▾" dropdown): a box listing
+  // every top-level backend category (names as-is, not editable) with a
+  // checkbox each, all checked by default, drag-and-drop to reorder — see
+  // CategoryPickerField.client.vue. Replaces "Max Categories Shown" for this
+  // block. Once used, the row is published as static HTML of exactly the
+  // checked categories (see renderStaticCategoriesRow); opening the box
+  // later adds new backend categories (checked) and marks the page changed.
+  categoryPickerField(),
   { key: 'categoryDropdownTextColor', label: 'Category Dropdown Text Colour', type: 'color',
     placeholder: 'Text colour inside the white "Categories" dropdown popup — keep this dark regardless of Link Colour below' },
   { key: 'linkColor', label: 'Link Colour', type: 'color' },
@@ -306,9 +320,15 @@ export function renderRu1Navbar(data: Ru1NavbarData): string {
       </div>`
     : ''
   // Second, independent way to show categories — one nav item PER top-level
-  // category, auto-built by loadDynamicNav (same handler Ru5-Dynamic-Navbar
-  // uses). Can be on at the same time as the "Categories" dropdown above.
-  const dynamicCategoriesRow = renderDynamicCategoriesRow(data, '0.75rem', '#111827')
+  // category. Can be on at the same time as the "Categories" dropdown above.
+  // "Edit Categories" box never used → auto-built live by loadDynamicNav
+  // (same handler Ru5-Dynamic-Navbar uses), every category; once used →
+  // published as static HTML of exactly the checked categories (see
+  // renderStaticCategoriesRow in components.ts).
+  const dynamicCategoriesRow = renderStaticCategoriesRow(data, {
+    enabled: !!data.showDynamicCategories, gap: '0.75rem', paddingX: data.paddingX, fallbackColor: '#111827', headless: true,
+    slugLinks: true,
+  }) ?? renderDynamicCategoriesRow(data, '0.75rem', '#111827', { unlimited: true })
   const { desktopEl: dynamicCategoriesRowEl, mobileEl: dynamicCategoriesMobileEl } = dynamicCategoriesRow
   const linksEl = (staticLinks || staticLinksAfter || dynamicPlaceholder || dynamicCategoriesRowEl)
     ? `<nav style="display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;">${staticLinks}${dynamicPlaceholder}${dynamicCategoriesRowEl}${staticLinksAfter}</nav>`
