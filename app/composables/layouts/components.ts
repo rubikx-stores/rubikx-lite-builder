@@ -6,6 +6,9 @@ import { fontField, fontCss } from '../editor/fontFields'
 import { balanceBadgesDefaults, balanceBadgesFields, renderBalanceBadges } from '../useBalanceBadges'
 import type { BalanceBadgesData } from '../useBalanceBadges'
 import type { Product } from '../themes/themes-data'
+import type { CategoryOverride } from '../categories/categoryOverrides'
+import { visibleOverrideRoots } from '../categories/categoryOverrides'
+import { renderDynamicNavDesktopItems, renderCategoryTreeInline, categorySlugHref } from '../categories/renderCategoryMarkup'
 
 // Shared by every navbar/header block's "auto-generated categories row" —
 // one nav item PER top-level category, auto-built at hydration time by
@@ -31,19 +34,25 @@ export function renderMegaFitCss(sectionTitle: string): string {
 
 export function renderDynamicCategoriesRow(data: {
   showDynamicCategories: boolean
-  maxCategories: number
+  maxCategories?: number
   linkColor: string
   linkFontSize: number
   linkFontWeight: string
   paddingX: number
   categoryDropdownTextColor?: string
-}, gap: string, fallbackColor: string): {
+}, gap: string, fallbackColor: string, opts: {
+  // Ru1-Navbar: its "Edit Categories" checkboxes replace the Max Categories
+  // limit, so no data-max-categories is emitted and loadDynamicNav shows
+  // every checked category. Every other caller keeps its limit.
+  unlimited?: boolean
+} = {}): {
   desktopEl: string
   mobileEl: string
   css: string
   hydrationAttrs: string
 } {
   if (!data.showDynamicCategories) return { desktopEl: '', mobileEl: '', css: '', hydrationAttrs: '' }
+  const maxCategoriesAttr = opts.unlimited ? '' : ` data-max-categories="${data.maxCategories ?? 8}"`
 
   const desktopPlaceholder = `<span style="color:#9ca3af;font-size:13px;font-style:italic;">⟳ Loading categories…</span>`
   const mobilePlaceholder = `<span style="display:block;padding:6px 0;color:#9ca3af;font-size:13px;font-style:italic;">⟳ Loading categories…</span>`
@@ -58,7 +67,130 @@ export function renderDynamicCategoriesRow(data: {
     css: `[data-ru5-desktop-items] [data-cat-dropdown] a { color: ${textColor} !important; }
   nav[data-rubikx-component="DynamicCategoryNav"][data-mega-contained] [data-cat-nav][data-mega] { position: relative !important; }
   nav[data-rubikx-component="DynamicCategoryNav"][data-mega-contained] [data-cat-nav][data-mega]:hover [data-cat-dropdown] { left: 0 !important; right: auto !important; width: auto !important; min-width: 200px !important; border-radius: 8px !important; }`,
-    hydrationAttrs: ` data-rubikx-component="DynamicCategoryNav" data-mega-contained="true" data-on-mount="loadDynamicNav" data-max-categories="${data.maxCategories ?? 8}" data-link-color="${data.linkColor}" data-font-size="${data.linkFontSize}" data-font-weight="${data.linkFontWeight}" data-padding-x="${data.paddingX}"`,
+    hydrationAttrs: ` data-rubikx-component="DynamicCategoryNav" data-mega-contained="true" data-on-mount="loadDynamicNav"${maxCategoriesAttr} data-link-color="${data.linkColor}" data-font-size="${data.linkFontSize}" data-font-weight="${data.linkFontWeight}" data-padding-x="${data.paddingX}"`,
+  }
+}
+
+// "Edit Categories" (FieldConfig type 'category-picker', stored as
+// categoryOverrides) for a header's categories row — Ru1-Navbar,
+// Ru2-Mega-Menu-Header, Ru4-Navbar, Ru5-Dynamic-Navbar, Ru7-Navbar,
+// Ru8-Navbar. Same idea as Ru3-Mega-Header's "Sync Categories from API":
+// once the box has been used, the row is written into the saved HTML as
+// static nav items — exactly the checked categories, in the box's order,
+// each from its stored snapshot — so the live storefront shows those and
+// nothing else, with no headless-side change.
+//
+// Returns null when the box was never used (or the row is off) — the
+// caller then keeps its live row (renderDynamicCategoriesRow / its own
+// loadDynamicNav shell), unchanged. Otherwise returns the same shape
+// renderDynamicCategoriesRow does, so a caller can use it as a drop-in:
+// - desktopEl/mobileEl: the exact markup loadDynamicNav would draw
+//   (renderDynamicNavDesktopItems / renderCategoryTreeInline), so every
+//   header's own mega-dropdown design applies unchanged. Links are
+//   /shop?category=<name>, same as the live row — except Ru1-Navbar
+//   (slugLinks), whose top-level links follow Ru3's /<slug> convention.
+//   Mobile toggles are self-contained (selfToggle).
+// - hydrationAttrs: the styling markers only (DynamicCategoryNav +
+//   data-mega-contained, which each header's existing mega CSS keys on) —
+//   NO data-on-mount="loadDynamicNav" and no [data-ru5-*-items] containers,
+//   so neither this app's plugin nor the headless storefront refills the
+//   row with every category (the same marker-without-loader shape
+//   Ru5-Dynamic-Navbar already publishes when its row is switched off).
+//   Pass contained: false for a nav that already carries DynamicCategoryNav
+//   itself and uses the full-width dropdown (Ru5).
+// - css: renderDynamicCategoriesRow's css, with its dropdown-text-colour rule
+//   pointed at the static row instead of [data-ru5-desktop-items].
+// Every category unchecked → all-empty (no row), like the row toggle off.
+export function renderStaticCategoriesRow(data: {
+  categoryOverrides?: CategoryOverride[]
+  linkColor: string
+  linkFontSize: number
+  linkFontWeight: string
+  categoryDropdownTextColor?: string
+}, opts: {
+  enabled: boolean
+  gap: string
+  paddingX: number
+  fallbackColor: string
+  // Matches the section's data-headless-categories (every header except Ru5).
+  headless: boolean
+  contained?: boolean
+  // Ru1-Navbar only: top-level links as /<slug> (Ru3's convention). Every
+  // other header keeps /shop?category=<name>, same as its live row.
+  slugLinks?: boolean
+}): { desktopEl: string, mobileEl: string, css: string, hydrationAttrs: string } | null {
+  if (!opts.enabled || !(data.categoryOverrides?.length)) return null
+  const roots = visibleOverrideRoots(data.categoryOverrides)
+  if (!roots.length) return { desktopEl: '', mobileEl: '', css: '', hydrationAttrs: '' }
+
+  // Same linkStyle/dropdownInnerStyle loadDynamicNav builds from the nav's
+  // data-link-color/-font-size/-font-weight/-padding-x.
+  const linkStyle = `color:${data.linkColor};font-size:${data.linkFontSize}px;font-weight:${data.linkFontWeight};white-space:nowrap;`
+  const dropdownInnerStyle = `max-width:90rem;margin:0 auto;padding-left:${opts.paddingX}px;padding-right:${opts.paddingX}px;box-sizing:border-box;`
+  const contained = opts.contained !== false
+  const textColor = data.categoryDropdownTextColor ?? opts.fallbackColor
+  const rootHref = opts.slugLinks ? categorySlugHref : undefined
+
+  return {
+    desktopEl: `<div data-static-cat-row style="display:flex;align-items:center;gap:${opts.gap};">${renderDynamicNavDesktopItems(roots, linkStyle, dropdownInnerStyle, opts.headless, { rootHref })}</div>`,
+    mobileEl: `<div data-static-cat-mobile style="display:flex;flex-direction:column;">${renderCategoryTreeInline(roots, linkStyle, 0, opts.headless, { selfToggle: true, rootHref })}</div>`,
+    css: `[data-static-cat-row] [data-cat-dropdown] a { color: ${textColor} !important; }
+  ${staticCategoriesRowBaseCss(contained)}${contained ? `
+  nav[data-rubikx-component="DynamicCategoryNav"][data-mega-contained] [data-cat-nav][data-mega] { position: relative !important; }
+  nav[data-rubikx-component="DynamicCategoryNav"][data-mega-contained] [data-cat-nav][data-mega]:hover [data-cat-dropdown],
+  nav[data-rubikx-component="DynamicCategoryNav"][data-mega-contained] [data-cat-nav][data-mega]:focus-within [data-cat-dropdown] { left: 0 !important; right: auto !important; width: auto !important; min-width: 200px !important; border-radius: 8px !important; }` : ''}`,
+    hydrationAttrs: contained ? ' data-rubikx-component="DynamicCategoryNav" data-mega-contained="true"' : '',
+  }
+}
+
+// Everything the static row needs to open and lay out its mega dropdowns on
+// its own. The live row never needed this: in the builder, the hydration
+// plugin's injected rubikx-cat-styles opens [data-cat-nav][data-mega] on
+// :hover, and on the live site the headless storefront wires up hover on
+// the rows its own loader renders. The static row has no loader on either
+// side, so without these rules its dropdowns stayed display:none — the
+// "category shows but won't expand" bug after changing a checkbox.
+//
+// Mirrors the matching rubikx-cat-styles rules, scoped to
+// [data-static-cat-row] at the same or lower specificity and without
+// !important on layout, so each header's own overrides (renderMegaFitCss,
+// Ru4's --ru4-cols grid) still win exactly as they do for the live row.
+// :focus-within also opens it — keyboard users, and a click in the builder
+// (which focuses the link without navigating).
+function staticCategoriesRowBaseCss(contained: boolean): string {
+  const r = '[data-static-cat-row]'
+  const base = `${r} [data-cat-nav][data-mega]:hover > [data-cat-dropdown],
+  ${r} [data-cat-nav][data-mega]:focus-within > [data-cat-dropdown] { display: block !important; }
+  ${r} [data-cat-dropdown-inner] { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; }
+  ${r} [data-cat-dropdown-inner] > div { min-width: 0; box-sizing: border-box; padding-left: 30px; padding-right: 30px; }
+  ${r} [data-cat-nav][data-mega][data-mega-cols="1"] [data-cat-dropdown-inner] > div { grid-column: 1 / -1; }
+  ${r} [data-cat-dropdown] a { text-decoration: none; }
+  ${r} [data-cat-dropdown] a:hover { opacity: 0.7; }
+  ${r} [data-cat-dropdown] .rubikx-mega-header a { display: block; font-weight: 600; font-size: 15px; padding: 4px 8px 2px; border-bottom: 1px solid #f0f0f0; margin-bottom: 4px; overflow-wrap: break-word; }
+  ${r} [data-cat-dropdown-inner] > div > div a { display: block; font-size: 14px; padding: 6px 8px; overflow-wrap: break-word; }`
+  if (contained) return base
+  // Ru5: full-nav-width dropdown, same as rubikx-cat-styles' Ru5 rules.
+  const n = 'nav[data-rubikx-component="DynamicCategoryNav"]:not([data-mega-contained])'
+  return `${base}
+  ${n} { position: relative; }
+  ${n} ${r} [data-cat-nav][data-mega] { position: static !important; }
+  ${n} ${r} [data-cat-nav][data-mega]:hover > [data-cat-dropdown],
+  ${n} ${r} [data-cat-nav][data-mega]:focus-within > [data-cat-dropdown] { left: 0 !important; right: 0 !important; width: 100% !important; min-width: 0 !important; border-radius: 0 !important; }
+  @media (max-width: 1280px) {
+    ${n} ${r} [data-cat-dropdown-inner] { grid-template-columns: repeat(3, 1fr); }
+  }`
+}
+
+// The "Edit Categories" editor field, shared by every header above. Shown
+// only while that header's categories-row toggle is on.
+export function categoryPickerField(opts: { plainCategoryNames?: boolean, showWhenRowUnset?: boolean } = {}): FieldConfig {
+  return {
+    key: 'categoryOverrides', label: 'Edit Categories', type: 'category-picker',
+    siteSpecific: true, cloneValue: [],
+    ...(opts.plainCategoryNames ? { plainCategoryNames: true } : {}),
+    visibleIf: opts.showWhenRowUnset
+      ? (d) => d.showDynamicCategories !== false
+      : (d) => !!d.showDynamicCategories,
   }
 }
 
@@ -91,7 +223,11 @@ export interface MegaMenuHeaderData extends BalanceBadgesData {
   // tree by loadDynamicNav — a second, independent way to show categories
   // alongside the "Categories" dropdown above (both can be on at once).
   showDynamicCategories: boolean
-  maxCategories: number
+  // Not editable any more ("Edit Categories" replaces it); kept optional only
+  // so previously saved blocks stay type-valid.
+  maxCategories?: number
+  // "Edit Categories" box — see renderStaticCategoriesRow.
+  categoryOverrides: CategoryOverride[]
   // Text colour used INSIDE the white "Categories" dropdown popup only —
   // kept separate from linkColor below, which colours the nav bar's own
   // trigger text and would otherwise be invisible against the dropdown's
@@ -144,7 +280,7 @@ export const megaMenuHeaderDefaults: MegaMenuHeaderData = {
   dynamicCategoriesFloating: true,
   dynamicCategoriesInline: false,
   showDynamicCategories: false,
-  maxCategories: 8,
+  categoryOverrides: [],
   categoryDropdownTextColor: '#000000',
   linkFontSize: 14,
   linkFontWeight: '500',
@@ -227,7 +363,7 @@ export const megaMenuHeaderFields: FieldConfig[] = [
   { key: 'dynamicCategoriesFloating', label: 'Dynamic Categories (Floating)', type: 'toggle', siteSpecific: true, cloneValue: false },
   { key: 'dynamicCategoriesInline', label: 'Dynamic Categories (Inline)', type: 'toggle', siteSpecific: true, cloneValue: false },
   { key: 'showDynamicCategories', label: 'Show Categories Row (one item per category)', type: 'toggle', siteSpecific: true, cloneValue: false },
-  { key: 'maxCategories', label: 'Max Categories Shown', type: 'number', placeholder: '8' },
+  categoryPickerField(),
   { key: 'categoryDropdownTextColor', label: 'Category Dropdown Text Colour', type: 'color',
     placeholder: 'Text colour inside the white "Categories" dropdown popup — keep this dark regardless of Link Colour below' },
   { key: 'searchPlaceholder', label: 'Search Placeholder',  type: 'text',
@@ -345,7 +481,12 @@ export function renderMegaMenuHeader(data: MegaMenuHeaderData): string {
   // Second, independent way to show categories — one nav item PER top-level
   // category, auto-built by loadDynamicNav (same handler Ru5-Dynamic-Navbar
   // uses). Can be on at the same time as the "Categories" dropdown above.
-  const dynamicCategoriesRow = renderDynamicCategoriesRow(data, '1.5rem', '#000000')
+  // "Edit Categories" box used → static row of exactly the checked
+  // categories (renderStaticCategoriesRow); otherwise the live row, every
+  // category (no Max Categories limit).
+  const dynamicCategoriesRow = renderStaticCategoriesRow(data, {
+    enabled: !!data.showDynamicCategories, gap: '1.5rem', paddingX: data.paddingX, fallbackColor: '#000000', headless: true,
+  }) ?? renderDynamicCategoriesRow(data, '1.5rem', '#000000', { unlimited: true })
   const { desktopEl: dynamicCategoriesRowEl, mobileEl: dynamicCategoriesMobileEl } = dynamicCategoriesRow
 
   const linksEl = (staticLinks || staticLinksAfter || dynamicPlaceholder || dynamicCategoriesRowEl)
@@ -496,6 +637,7 @@ export interface Ru3MegaHeaderData extends BalanceBadgesData {
   brandFont: string
 
   navLinks: Ru3NavLink[]
+  navLinksAlign: string
   overflowLinks: OverflowLink[]
   // Standalone "Categories" trigger + auto-generated categories row — two
   // more, independent ways to show categories alongside the per-link
@@ -544,6 +686,7 @@ export const ru3MegaHeaderDefaults: Ru3MegaHeaderData = {
   navLinks: [
     { label: 'Home', href: '/', showDropdown: false },
   ],
+  navLinksAlign: 'left',
   overflowLinks: [],
   dynamicCategoriesFloating: false,
   dynamicCategoriesInline: false,
@@ -604,6 +747,7 @@ export const ru3MegaHeaderFields: FieldConfig[] = [
         default: 'Before Categories', placeholder: 'Where this link appears relative to the standalone categories dropdown/row' },
     ],
   },
+  { key: 'navLinksAlign', label: 'Links Position', type: 'select', options: ['left', 'center', 'right'] },
   { key: 'syncCategoriesFromApi', label: 'Sync Categories from API', type: 'button' },
   {
     key: 'overflowLinks', label: 'Overflow Links (shown behind the + button)', type: 'list',
@@ -885,6 +1029,9 @@ export function renderRu3MegaHeader(data: Ru3MegaHeaderData): string {
 <!-- Overlay -->
 <div data-mobile-overlay="true" onclick="(function(el){var d=document.querySelector('[data-mobile-drawer]');if(d){d.style.transform='translateX(-100%)';}el.style.display='none';document.body.style.overflow='';})(this);" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:99998;"></div>`
 
+  const isCenterLinks = data.navLinksAlign === 'center'
+  const navLinksJustify = data.navLinksAlign === 'right' ? 'flex-end' : 'flex-start'
+
   const sectionStyle = `width:100%;display:block;${fontCss(undefined, data.fontFamily)}${data.sticky ? 'position:sticky;top:0;z-index:9999;' : ''}`
 
   const { hydrationAttrs: dynamicNavHydrationAttrs } = dynamicCategoriesRow
@@ -892,10 +1039,10 @@ export function renderRu3MegaHeader(data: Ru3MegaHeaderData): string {
   return `<section data-component-title="Ru3-Mega-Header" data-headless-categories="true" data-component-props="${encodeURIComponent(JSON.stringify(data))}" style="${sectionStyle}">
 <nav style="${navStyle}"${dynamicNavHydrationAttrs}>
   ${mobileNav}
-  <div data-nav-desktop="true" style="width:100%;display:flex;align-items:center;gap:3rem;">
-    <div style="display:flex;align-items:center;flex-shrink:0;">${logoEl}</div>
-    <nav data-rubikx-component="MainNavRow" data-on-mount="loadNavOverflow" style="display:flex;align-items:center;justify-content:flex-start;gap:2rem;flex:1;min-width:0;">${linksHtml}${overflowHtml}${dynamicPlaceholder}${dynamicCategoriesRowEl}${navLinksHtmlAfter}</nav>
-    <div style="display:flex;align-items:center;justify-content:flex-end;gap:2.5rem;flex-shrink:0;">${searchEl}${balanceEl}${cartEl}${accountEl}</div>
+  <div data-nav-desktop="true" style="width:100%;${isCenterLinks ? 'display:grid;grid-template-columns:1fr minmax(0,auto) 1fr;' : 'display:flex;'}align-items:center;gap:3rem;">
+    <div style="display:flex;align-items:center;flex-shrink:0;${isCenterLinks ? 'justify-self:start;' : ''}">${logoEl}</div>
+    <nav data-rubikx-component="MainNavRow" data-on-mount="loadNavOverflow" style="display:flex;align-items:center;justify-content:${isCenterLinks ? 'center' : navLinksJustify};gap:2rem;min-width:0;${isCenterLinks ? '' : 'flex:1;'}">${linksHtml}${overflowHtml}${dynamicPlaceholder}${dynamicCategoriesRowEl}${navLinksHtmlAfter}</nav>
+    <div style="display:flex;align-items:center;justify-content:flex-end;gap:2.5rem;flex-shrink:0;${isCenterLinks ? 'justify-self:end;' : ''}">${searchEl}${balanceEl}${cartEl}${accountEl}</div>
   </div>
   <div data-ru3-search-bar style="display:none;border-top:1px solid ${data.bottomBorderColor};">
     <div style="max-width:${data.searchBarWidth}px;margin:0 auto;width:100%;padding:0.75rem ${data.paddingX}px;">
@@ -928,7 +1075,11 @@ export interface Ru4NavbarData extends BalanceBadgesData {
   // tree by loadDynamicNav — a second, independent way to show categories
   // alongside the "Categories" dropdown above (both can be on at once).
   showDynamicCategories: boolean
-  maxCategories: number
+  // Not editable any more ("Edit Categories" replaces it); kept optional only
+  // so previously saved blocks stay type-valid.
+  maxCategories?: number
+  // "Edit Categories" box — see renderStaticCategoriesRow.
+  categoryOverrides: CategoryOverride[]
   // Text colour used INSIDE the white "Categories" dropdown popup only —
   // kept separate from linkColor below, which colours the nav bar's own
   // trigger text.
@@ -981,7 +1132,7 @@ export const ru4NavbarDefaults: Ru4NavbarData = {
   navLinksAlign: 'left',
   dynamicCategories: false,
   showDynamicCategories: false,
-  maxCategories: 8,
+  categoryOverrides: [],
   categoryDropdownTextColor: '#000000',
   linkColor: '#111827',
   linkFontSize: 14,
@@ -1043,7 +1194,7 @@ export const ru4NavbarFields: FieldConfig[] = [
   { key: 'navLinksAlign', label: 'Links Position', type: 'select', options: ['left', 'center', 'right'] },
   { key: 'dynamicCategories', label: 'Dynamic Categories', type: 'toggle', siteSpecific: true, cloneValue: false },
   { key: 'showDynamicCategories', label: 'Show Categories Row (one item per category)', type: 'toggle', siteSpecific: true, cloneValue: false },
-  { key: 'maxCategories', label: 'Max Categories Shown', type: 'number', placeholder: '8' },
+  categoryPickerField(),
   { key: 'categoryDropdownTextColor', label: 'Category Dropdown Text Colour', type: 'color',
     placeholder: 'Text colour inside the white "Categories" dropdown popup — keep this dark regardless of Link Colour below' },
   { key: 'linkColor', label: 'Link Colour', type: 'color' },
@@ -1132,7 +1283,12 @@ export function renderRu4Navbar(data: Ru4NavbarData): string {
   // Second, independent way to show categories — one nav item PER top-level
   // category, auto-built by loadDynamicNav (same handler Ru5-Dynamic-Navbar
   // uses). Can be on at the same time as the "Categories" dropdown above.
-  const dynamicCategoriesRow = renderDynamicCategoriesRow(data, '1.75rem', '#000000')
+  // "Edit Categories" box used → static row of exactly the checked
+  // categories (renderStaticCategoriesRow); otherwise the live row, every
+  // category (no Max Categories limit).
+  const dynamicCategoriesRow = renderStaticCategoriesRow(data, {
+    enabled: !!data.showDynamicCategories, gap: '1.75rem', paddingX: data.paddingX, fallbackColor: '#000000', headless: true,
+  }) ?? renderDynamicCategoriesRow(data, '1.75rem', '#000000', { unlimited: true })
   const { desktopEl: dynamicCategoriesRowEl, mobileEl: dynamicCategoriesMobileEl } = dynamicCategoriesRow
   const navLinksJustifyMap: Record<string, string> = { left: 'flex-start', center: 'center', right: 'flex-end' }
   const linksEl = `<nav style="display:flex;align-items:center;justify-content:${navLinksJustifyMap[data.navLinksAlign] ?? 'flex-start'};gap:1.75rem;">${staticLinksHtml}${dynamicCategoriesHtml}${dynamicCategoriesRowEl}${staticLinksAfterHtml}</nav>`
@@ -1306,7 +1462,11 @@ export interface Ru5DynamicNavbarData {
   dynamicCategoriesFloating: boolean
   dynamicCategoriesInline: boolean
   showDynamicCategories: boolean
-  maxCategories: number
+  // Not editable any more ("Edit Categories" replaces it); kept optional only
+  // so previously saved blocks stay type-valid.
+  maxCategories?: number
+  // "Edit Categories" box — see renderStaticCategoriesRow.
+  categoryOverrides: CategoryOverride[]
   // Hand-authored links, rendered between Home and the auto-generated
   // category row. A link is only logo-scoped when it has logoIds selected
   // AND logoFilterByCategory is on — otherwise it renders as a plain link.
@@ -1367,7 +1527,7 @@ export const ru5DynamicNavbarDefaults: Ru5DynamicNavbarData = {
   dynamicCategoriesFloating: false,
   dynamicCategoriesInline: false,
   showDynamicCategories: true,
-  maxCategories: 8,
+  categoryOverrides: [],
   logoNavLinks: [],
 
   categoryDropdownTextColor: '#000000',
@@ -1424,8 +1584,7 @@ export const ru5DynamicNavbarFields: FieldConfig[] = [
   { key: 'dynamicCategoriesFloating', label: 'Dynamic Categories (Floating)', type: 'toggle', siteSpecific: true, cloneValue: false },
   { key: 'dynamicCategoriesInline', label: 'Dynamic Categories (Inline)', type: 'toggle', siteSpecific: true, cloneValue: false },
   { key: 'showDynamicCategories', label: 'Show Dynamic Categories', type: 'toggle', siteSpecific: true, cloneValue: false },
-  { key: 'maxCategories', label: 'Max Categories Shown', type: 'number',
-    placeholder: '8 — the nav row is built automatically from your live category tree, one item per top-level category (each with its own mega dropdown); it grows or shrinks with your data, nothing to configure by hand' },
+  categoryPickerField({ plainCategoryNames: true, showWhenRowUnset: true }),
   {
     key: 'logoNavLinks', label: 'Logo/Brand Nav Links', type: 'list',
     listFields: [
@@ -1735,9 +1894,21 @@ export function renderRu5DynamicNavbar(data: Ru5DynamicNavbarData): string {
   // still defaults to on, matching ru5DynamicNavbarDefaults, instead of an
   // absent key silently reading as "off" and dropping categories the next
   // time the block re-renders from that stale data.
-  const desktopItemsEl = data.showDynamicCategories !== false
-    ? `<div data-ru5-desktop-items style="display:flex;align-items:center;gap:1.75rem;">${desktopPlaceholder}</div>`
-    : ''
+  //
+  // "Edit Categories" box used → static row of exactly the checked
+  // categories instead (renderStaticCategoriesRow). contained: false — this
+  // <nav> already carries DynamicCategoryNav itself (see navHydrationAttrs
+  // below) and keeps Ru5's full-width mega dropdown. headless: false — this
+  // <section> has no data-headless-categories.
+  const staticCategoriesRow = renderStaticCategoriesRow(data, {
+    enabled: data.showDynamicCategories !== false, gap: '1.75rem', paddingX: data.paddingX,
+    fallbackColor: '#000000', headless: false, contained: false,
+  })
+  const desktopItemsEl = staticCategoriesRow
+    ? staticCategoriesRow.desktopEl
+    : data.showDynamicCategories !== false
+      ? `<div data-ru5-desktop-items style="display:flex;align-items:center;gap:1.75rem;">${desktopPlaceholder}</div>`
+      : ''
 
   // Standalone "Categories" trigger — unscoped, shows the whole tree, same
   // mechanism Ru1-Navbar/Ru4-Navbar use. Independent of logoNavLinks/the
@@ -1779,9 +1950,11 @@ export function renderRu5DynamicNavbar(data: Ru5DynamicNavbarData): string {
     <div style="display:flex;align-items:center;flex-wrap:nowrap;gap:0.6rem;">${renderTopBarButtons()}</div>
   </div>`
 
-  const mobileItemsEl = data.showDynamicCategories !== false
-    ? `<div data-ru5-mobile-items style="display:flex;flex-direction:column;">${mobilePlaceholder}</div>`
-    : ''
+  const mobileItemsEl = staticCategoriesRow
+    ? staticCategoriesRow.mobileEl
+    : data.showDynamicCategories !== false
+      ? `<div data-ru5-mobile-items style="display:flex;flex-direction:column;">${mobilePlaceholder}</div>`
+      : ''
 
   // Left-side slide-in overlay drawer — matches Ru2/Ru3/Ru4's mobile pattern
   // (data-mobile-drawer/data-mobile-overlay, translateX), replacing the
@@ -1826,6 +1999,7 @@ export function renderRu5DynamicNavbar(data: Ru5DynamicNavbarData): string {
      trigger links (which live outside [data-cat-dropdown]) or mobile (whose
      drawer background is dark, so the light colour is already correct there). */
   [data-ru5-desktop-items] [data-cat-dropdown] a { color: ${data.categoryDropdownTextColor ?? '#000000'} !important; }
+  ${staticCategoriesRow?.css ?? ''}
   /* Search bar keeps its own, narrower breakpoint (tablet/768px) rather than
      sharing the nav's 1024px one — on a tablet-width screen there's still
      enough room for it inline next to the logo (just the nav links move
@@ -1862,9 +2036,12 @@ export function renderRu5DynamicNavbar(data: Ru5DynamicNavbarData): string {
   // is present, which stays conditional on showDynamicCategories below — with
   // it off there's nothing for loadDynamicNav to wire up, so only its own
   // data-on-mount + sibling attrs are skipped, not the whole shell.
-  const navHydrationAttrs = data.showDynamicCategories !== false
+  //
+  // Static "Edit Categories" row → no loader attrs at all (nothing to fill).
+  // No data-max-categories either way: "Edit Categories" replaces the limit,
+  // so the live row shows every category.
+  const navHydrationAttrs = !staticCategoriesRow && data.showDynamicCategories !== false
     ? `data-on-mount="loadDynamicNav"
-  data-max-categories="${data.maxCategories}"
   data-link-color="${data.linkColor}"
   data-font-size="${data.linkFontSize}"
   data-font-weight="${data.linkFontWeight}"`
@@ -1930,7 +2107,11 @@ export interface Ru8NavbarData extends BalanceBadgesData {
   // mechanism Ru5-Dynamic-Navbar's own auto-generated row uses, appended
   // after the hand-authored navLinks above, not a replacement for them.
   showDynamicCategories: boolean
-  maxCategories: number
+  // Not editable any more ("Edit Categories" replaces it); kept optional only
+  // so previously saved blocks stay type-valid.
+  maxCategories?: number
+  // "Edit Categories" box — see renderStaticCategoriesRow.
+  categoryOverrides: CategoryOverride[]
   // Standalone "Categories" trigger — a third, independent way to show
   // categories alongside the per-link categoryFilter dropdowns and the
   // auto-generated row above (any/all can be on at once).
@@ -1999,7 +2180,7 @@ export const ru8NavbarDefaults: Ru8NavbarData = {
     { label: 'Shop', href: '/shop', showDropdown: false },
   ],
   showDynamicCategories: false,
-  maxCategories: 8,
+  categoryOverrides: [],
   dynamicCategoriesFloating: false,
   dynamicCategoriesInline: false,
   categoryDropdownTextColor: '#111827',
@@ -2075,8 +2256,7 @@ export const ru8NavbarFields: FieldConfig[] = [
   },
   { key: 'showDynamicCategories', label: 'Show Dynamic Categories', type: 'toggle', siteSpecific: true, cloneValue: false,
     placeholder: 'Adds one nav item per top-level category (e.g. Apparel, Headwear) straight into the nav row, alongside the Nav Links above — each with its own dropdown of that category\'s children' },
-  { key: 'maxCategories', label: 'Max Categories Shown', type: 'number',
-    placeholder: '8 — the row is built automatically from your live category tree, one item per top-level category; it grows or shrinks with your data' },
+  categoryPickerField(),
   { key: 'dynamicCategoriesFloating', label: 'Standalone "Categories" Trigger (Floating)', type: 'toggle', siteSpecific: true, cloneValue: false },
   { key: 'dynamicCategoriesInline', label: 'Standalone "Categories" Trigger (Inline)', type: 'toggle', siteSpecific: true, cloneValue: false },
   { key: 'categoryDropdownTextColor', label: 'Category Dropdown Text Colour', type: 'color',
@@ -2257,12 +2437,22 @@ export function renderRu8Navbar(data: Ru8NavbarData): string {
   // is only the pre-hydration placeholder.
   const desktopCategoriesPlaceholder = `<span style="color:#9ca3af;font-size:13px;font-style:italic;">⟳ Loading categories…</span>`
   const mobileCategoriesPlaceholder = `<span style="display:block;padding:6px 0;color:#9ca3af;font-size:13px;font-style:italic;">⟳ Loading categories…</span>`
-  const dynamicCategoriesDesktopEl = data.showDynamicCategories
-    ? `<div data-ru5-desktop-items style="display:flex;align-items:center;gap:1.75rem;">${desktopCategoriesPlaceholder}</div>`
-    : ''
-  const dynamicCategoriesMobileWrap = data.showDynamicCategories
-    ? `<div data-ru5-mobile-items style="display:flex;flex-direction:column;">${mobileCategoriesPlaceholder}</div>`
-    : ''
+  // "Edit Categories" box used → static row of exactly the checked
+  // categories instead (renderStaticCategoriesRow), which also replaces the
+  // <nav>'s hydration attrs below.
+  const staticCategoriesRow = renderStaticCategoriesRow(data, {
+    enabled: !!data.showDynamicCategories, gap: '1.75rem', paddingX: data.paddingX, fallbackColor: '#111827', headless: true,
+  })
+  const dynamicCategoriesDesktopEl = staticCategoriesRow
+    ? staticCategoriesRow.desktopEl
+    : data.showDynamicCategories
+      ? `<div data-ru5-desktop-items style="display:flex;align-items:center;gap:1.75rem;">${desktopCategoriesPlaceholder}</div>`
+      : ''
+  const dynamicCategoriesMobileWrap = staticCategoriesRow
+    ? staticCategoriesRow.mobileEl
+    : data.showDynamicCategories
+      ? `<div data-ru5-mobile-items style="display:flex;flex-direction:column;">${mobileCategoriesPlaceholder}</div>`
+      : ''
 
   const renderMobileNavItem = (l: Ru8NavLink): string => {
     if (!l.showDropdown) {
@@ -2346,6 +2536,7 @@ export function renderRu8Navbar(data: Ru8NavbarData): string {
   nav[data-rubikx-component="DynamicCategoryNav"][data-mega-contained] [data-cat-nav][data-mega] { position: relative !important; }
   nav[data-rubikx-component="DynamicCategoryNav"][data-mega-contained] [data-cat-nav][data-mega]:hover [data-cat-dropdown] { left: 0 !important; right: auto !important; width: auto !important; min-width: 200px !important; border-radius: 8px !important; }
   ${data.showDynamicCategories ? renderMegaFitCss('Ru8-Navbar') : ''}
+  ${staticCategoriesRow?.css ?? ''}
   @media (max-width: 1024px) {
     [data-ru8-desktop-top] { display: none !important; }
     [data-ru8-desktop-nav] { display: none !important; }
@@ -2368,9 +2559,13 @@ export function renderRu8Navbar(data: Ru8NavbarData): string {
   // at all. data-mega-contained is this file's own attribute, read by
   // nothing but the CSS override above, that cancels the full-nav-width
   // mega-dropdown styling that attribute would otherwise also opt into.
-  const dynamicNavHydrationAttrs = data.showDynamicCategories
-    ? ` data-rubikx-component="DynamicCategoryNav" data-mega-contained="true" data-on-mount="loadDynamicNav" data-max-categories="${data.maxCategories ?? 8}" data-link-color="${data.linkColor}" data-font-size="${data.linkFontSize}" data-font-weight="${data.linkFontWeight}" data-padding-x="${data.paddingX}"`
-    : ''
+  // No data-max-categories: "Edit Categories" replaces the limit, so the
+  // live row shows every category.
+  const dynamicNavHydrationAttrs = staticCategoriesRow
+    ? staticCategoriesRow.hydrationAttrs
+    : data.showDynamicCategories
+      ? ` data-rubikx-component="DynamicCategoryNav" data-mega-contained="true" data-on-mount="loadDynamicNav" data-link-color="${data.linkColor}" data-font-size="${data.linkFontSize}" data-font-weight="${data.linkFontWeight}" data-padding-x="${data.paddingX}"`
+      : ''
 
   return `<section data-component-title="Ru8-Navbar" data-headless-categories="true" data-component-props="${encodeURIComponent(JSON.stringify(data))}" style="${sectionStyle}">
 ${responsiveStyle}
@@ -2819,7 +3014,11 @@ export interface Ru7NavbarData extends BalanceBadgesData {
   dynamicCategoriesFloating: boolean
   dynamicCategoriesInline: boolean
   showDynamicCategories: boolean
-  maxCategories: number
+  // Not editable any more ("Edit Categories" replaces it); kept optional only
+  // so previously saved blocks stay type-valid.
+  maxCategories?: number
+  // "Edit Categories" box — see renderStaticCategoriesRow.
+  categoryOverrides: CategoryOverride[]
   // Text colour used INSIDE the white dropdown popups — kept separate from
   // linkColor below, which colours the nav bar's own trigger text.
   categoryDropdownTextColor: string
@@ -2873,7 +3072,7 @@ export const ru7NavbarDefaults: Ru7NavbarData = {
   dynamicCategoriesFloating: false,
   dynamicCategoriesInline: false,
   showDynamicCategories: false,
-  maxCategories: 8,
+  categoryOverrides: [],
   categoryDropdownTextColor: '#111827',
   linkColor: '#111827',
   linkFontSize: 15,
@@ -2948,7 +3147,7 @@ export const ru7NavbarFields: FieldConfig[] = [
   { key: 'dynamicCategoriesFloating', label: 'Dynamic Categories (Floating)', type: 'toggle', siteSpecific: true, cloneValue: false },
   { key: 'dynamicCategoriesInline', label: 'Dynamic Categories (Inline)', type: 'toggle', siteSpecific: true, cloneValue: false },
   { key: 'showDynamicCategories', label: 'Show Categories Row (one item per category)', type: 'toggle', siteSpecific: true, cloneValue: false },
-  { key: 'maxCategories', label: 'Max Categories Shown', type: 'number', placeholder: '8' },
+  categoryPickerField(),
   { key: 'categoryDropdownTextColor', label: 'Category Dropdown Text Colour', type: 'color',
     placeholder: 'Text colour inside the white "Categories" dropdown popup — keep this dark regardless of Link Colour below' },
   { key: 'linkColor', label: 'Link Colour', type: 'color' },
@@ -3018,7 +3217,12 @@ export function renderRu7Navbar(data: Ru7NavbarData): string {
   // category, auto-built by loadDynamicNav (same handler Ru5-Dynamic-Navbar
   // uses). Can be on at the same time as the "Categories" dropdown above.
   // paddingX comes from mainBarPaddingX — this navbar has no plain paddingX field.
-  const dynamicCategoriesRow = renderDynamicCategoriesRow({ ...data, paddingX: data.mainBarPaddingX }, '1.75rem', '#111827')
+  // "Edit Categories" box used → static row of exactly the checked
+  // categories (renderStaticCategoriesRow); otherwise the live row, every
+  // category (no Max Categories limit).
+  const dynamicCategoriesRow = renderStaticCategoriesRow(data, {
+    enabled: !!data.showDynamicCategories, gap: '1.75rem', paddingX: data.mainBarPaddingX, fallbackColor: '#111827', headless: true,
+  }) ?? renderDynamicCategoriesRow({ ...data, paddingX: data.mainBarPaddingX }, '1.75rem', '#111827', { unlimited: true })
   const { desktopEl: dynamicCategoriesRowEl, mobileEl: dynamicCategoriesMobileEl } = dynamicCategoriesRow
 
   const desktopLinksEl = (navLinksHtml || navLinksAfterHtml || dynamicPlaceholder || dynamicCategoriesRowEl)
@@ -3936,15 +4140,6 @@ export interface Ru3BannerData {
   breadcrumbHomeHref: string
   breadcrumbLabel: string
   breadcrumbColor: string
-
-  showPageTitle: boolean
-  pageTitle: string
-  pageTitleColor: string
-  pageTitleFont: string
-
-  showContactMessage: boolean
-  contactMessage: string
-  contactMessageAlign: string
 }
 
 // One row of the info panel beside the form — `icon` picks which of the
@@ -3957,6 +4152,15 @@ export interface Ru3ContactInfoItem {
 
 export interface Ru3ContactFormData {
   fontFamily: string
+
+  showPageTitle: boolean
+  pageTitle: string
+  pageTitleColor: string
+  pageTitleFont: string
+
+  showContactMessage: boolean
+  contactMessage: string
+  contactMessageAlign: string
 
   sectionBgColor: string
   paddingY: number
@@ -4020,6 +4224,10 @@ export const ru3BannerDefaults: Ru3BannerData = {
   breadcrumbHomeHref: '/',
   breadcrumbLabel: 'Contact Us',
   breadcrumbColor: '#6b7280',
+}
+
+export const ru3ContactFormDefaults: Ru3ContactFormData = {
+  fontFamily: '',
 
   showPageTitle: true,
   pageTitle: 'Contact Us',
@@ -4029,10 +4237,6 @@ export const ru3BannerDefaults: Ru3BannerData = {
   showContactMessage: true,
   contactMessage: `<p><strong>Have a Question or Need Assistance?</strong></p><p>We're here to help. Complete the form below and our team will review your request and get back to you as soon as possible.</p><p>We're happy to assist you and look forward to hearing from you.</p>`,
   contactMessageAlign: 'left',
-}
-
-export const ru3ContactFormDefaults: Ru3ContactFormData = {
-  fontFamily: '',
 
   sectionBgColor: '#ffffff',
   paddingY: 48,
@@ -4109,6 +4313,11 @@ export const ru3BannerFields: FieldConfig[] = [
   { key: 'breadcrumbHomeHref', label: 'Home Link URL', type: 'url', placeholder: '/' },
   { key: 'breadcrumbLabel', label: 'Current Page Label', type: 'text', placeholder: 'e.g. Contact Us' },
   { key: 'breadcrumbColor', label: 'Breadcrumb Colour', type: 'color' },
+]
+
+export const ru3ContactFormFields: FieldConfig[] = [
+  { key: '_h_font', label: 'Font', type: 'header' },
+  fontField('fontFamily', 'Font Family'),
 
   { key: '_h_pagetitle', label: 'Page Title', type: 'header' },
   { key: 'showPageTitle', label: 'Show Page Title', type: 'toggle' },
@@ -4120,11 +4329,6 @@ export const ru3BannerFields: FieldConfig[] = [
   { key: 'showContactMessage', label: 'Show Contact Message', type: 'toggle', default: true },
   { key: 'contactMessage', label: 'Contact Message', type: 'textarea' },
   { key: 'contactMessageAlign', label: 'Contact Message Alignment', type: 'select', options: ['left', 'center', 'right'] },
-]
-
-export const ru3ContactFormFields: FieldConfig[] = [
-  { key: '_h_font', label: 'Font', type: 'header' },
-  fontField('fontFamily', 'Font Family'),
 
   { key: '_h_layout', label: 'Form Layout', type: 'header' },
   { key: 'sectionBgColor', label: 'Section Background', type: 'color' },
@@ -4203,6 +4407,10 @@ export const ru3FormBannerFields: FieldConfig[] = [
   { key: 'pageTitle', label: 'Page Title Text', type: 'text', placeholder: 'e.g. Contact Us' },
   { key: 'pageTitleColor', label: 'Page Title Colour', type: 'color' },
   fontField('pageTitleFont', 'Page Title Font'),
+
+  { key: '_h_contactmessage', label: 'Contact Message', type: 'header' },
+  { key: 'showContactMessage', label: 'Show Contact Message', type: 'toggle', default: true },
+  { key: 'contactMessage', label: 'Contact Message', type: 'textarea' },
 
   { key: '_h_layout', label: 'Form Layout', type: 'header' },
   { key: 'sectionBgColor', label: 'Section Background', type: 'color' },
@@ -4289,22 +4497,12 @@ function buildRu3BannerHtml(data: Ru3BannerData): string {
       </nav>`
     : ''
 
-  const pageTitleHtml = data.showPageTitle !== false
-    ? `<h1 style="max-width:100rem;margin:0 auto;padding:1rem 2rem 0;font-size:min(2.25rem,7vw);font-weight:700;color:${data.pageTitleColor};${fontCss(data.pageTitleFont, data.fontFamily)}">${data.pageTitle}</h1>`
-    : ''
-
-  const contactMessageHtml = data.showContactMessage !== false && data.contactMessage
-    ? `<div style="max-width:100rem;margin:0 auto;padding:1rem 2rem 0;font-size:1rem;line-height:1.7;color:#374151;text-align:${data.contactMessageAlign || 'left'};">${data.contactMessage}</div>`
-    : ''
-
   return `<div style="${bannerBg}${bannerAspect}min-height:${data.bannerHeight}px;padding:2.5rem 0;display:flex;flex-direction:column;justify-content:flex-end;box-sizing:border-box;">
     <div style="max-width:80rem;margin:0 auto;padding:0 2rem;display:flex;flex-direction:column;align-items:${bannerItems};text-align:${bannerTextAlign};width:100%;box-sizing:border-box;">
       <h2 style="font-size:min(2.75rem,9vw);font-weight:800;color:${data.bannerTitleColor};margin:0;line-height:1.1;${fontCss(data.bannerTitleFont, data.fontFamily)}">${data.bannerTitle}</h2>
     </div>
   </div>
-  ${breadcrumbHtml}
-  ${pageTitleHtml}
-  ${contactMessageHtml}`
+  ${breadcrumbHtml}`
 }
 
 // Returns just the form-layout wrapper + <form> markup (no <section>
@@ -4406,7 +4604,15 @@ function buildRu3ContactFormHtml(data: Ru3ContactFormData): { html: string; reso
   // Duplicating them into this metadata array made a downstream renderer
   // that walks `fields` show a visible "Email From"/"Email To" label for
   // every entry regardless of field_type.
-  const html = `<div style="padding:${data.paddingY}px min(${data.paddingX}px,6vw);">
+  const contactMessageHtml = data.showContactMessage !== false && data.contactMessage
+    ? `<div style="max-width:100rem;margin:0 auto;padding:1rem 2rem 0;font-size:1rem;line-height:1.7;color:#374151;text-align:${data.contactMessageAlign || 'left'};">${data.contactMessage}</div>`
+    : ''
+
+  const pageTitleHtml = data.showPageTitle !== false
+    ? `<h1 style="max-width:100rem;margin:0 auto;padding:1rem 2rem 0;font-size:min(2.25rem,7vw);font-weight:700;color:${data.pageTitleColor};${fontCss(data.pageTitleFont, data.fontFamily)}">${data.pageTitle}</h1>`
+    : ''
+
+  const html = `${pageTitleHtml}${contactMessageHtml}<div style="padding:${data.paddingY}px min(${data.paddingX}px,6vw);">
     <style>@media(max-width:900px){[data-ru3form-row]{flex-direction:column!important;}[data-ru3form-info]{max-width:100%!important;}}</style>
     <div data-ru3form-row="true" style="display:flex;align-items:flex-start;gap:10rem;flex-wrap:wrap;width:100%;max-width:${(data.formMaxWidth ?? 640) + (infoPanelHtml ? 520 : 0)}px;margin:${formRowMargin};box-sizing:border-box;">
       <form enctype="multipart/form-data" style="flex:1 1 ${data.formMaxWidth ?? 640}px;max-width:${data.formMaxWidth ?? 640}px;box-sizing:border-box;">
@@ -7446,7 +7652,7 @@ export const ru10ShopByCategoryFields: FieldConfig[] = [
     listFields: [
       { key: 'imageUrl', label: 'Image', type: 'image', noAspectRatio: true },
       { key: 'name', label: 'Category Name', type: 'text', placeholder: 'e.g. Apparel' },
-      { key: 'description', label: 'Description (optional)', type: 'textarea', placeholder: 'Shown as a banner when this category is opened' },
+      { key: 'description', label: 'Shop Page Banner Description (optional)', type: 'textarea', placeholder: 'Shown as a banner at the top of this category\'s Shop page. Leave blank to show no banner.' },
     ],
   },
 ]
