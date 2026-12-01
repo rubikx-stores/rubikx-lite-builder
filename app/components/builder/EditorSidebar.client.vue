@@ -10,6 +10,7 @@ import { getDomain, faviconUrl } from '~/composables/useSocialIcons'
 import { hydrateComponents } from '~/plugins/rubikx-hydration.client'
 import { buildCategoryTree } from '~/composables/categories/buildCategoryTree'
 import type { FlatCategory, CategoryNode } from '~/composables/categories/buildCategoryTree'
+import CategoryPickerField from './CategoryPickerField.client.vue'
 import { fetchLogoGroupsCached } from '~/composables/logoGroups/fetchLogoGroupsCached'
 import { fontCss } from '~/composables/editor/fontFields'
 
@@ -1299,6 +1300,16 @@ onUnmounted(() => {
               <p v-if="buttonFieldError[field.key]" class="text-sm text-red-500 mt-1">{{ buttonFieldError[field.key] }}</p>
             </div>
 
+            <!-- category-picker: checkbox + drag-and-drop box of backend categories -->
+            <div v-if="field.type === 'category-picker'" class="mb-2.5">
+              <!-- no separate label: the component's own "Edit Categories" button is it -->
+              <CategoryPickerField
+                :model-value="(blockData[field.key] as any[]) ?? []"
+                :company-id="selectedCompanyId ?? undefined"
+                :plain-category-names="!!field.plainCategoryNames"
+                @update:model-value="updateBlockField(field.key, $event)" />
+            </div>
+
             <!-- select -->
             <div v-if="field.type === 'select'" class="mb-2.5">
               <label class="block text-sm font-semibold text-gray-600 mb-1">{{ field.label }}</label>
@@ -1532,7 +1543,7 @@ onUnmounted(() => {
                            top-level textarea case above. -->
                       <template v-else-if="subField.type === 'textarea' && !subField.plainTextarea">
                         <div class="flex items-center gap-1.5">
-                          <div class="flex-1 min-w-0 truncate rounded border border-gray-200 px-2 py-1 text-sm" :class="item[subField.key] ? 'text-gray-600' : 'text-gray-400'" :title="stripHtml(item[subField.key])">
+                          <div class="flex-1 min-w-0 truncate rounded border border-gray-200 px-2 py-1 text-sm" :class="item[subField.key] ? 'text-gray-600' : 'text-gray-400'" :title="stripHtml(item[subField.key]) || subField.placeholder || ''">
                             {{ stripHtml(item[subField.key]) || subField.placeholder || 'Click Edit to add text…' }}
                           </div>
                           <button type="button"

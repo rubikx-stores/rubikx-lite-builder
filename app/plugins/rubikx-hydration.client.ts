@@ -7,17 +7,15 @@ import { productImageSrc } from '~/composables/useProductImageSrc'
 import { fontCss } from '~/composables/editor/fontFields'
 import { fetchLogoGroupsCached } from '~/composables/logoGroups/fetchLogoGroupsCached'
 import { fetchCategoriesCached } from '~/composables/categories/fetchCategoriesCached'
+import {
+  catLabel,
+  renderCategoryTreeInline,
+  renderMegaColumnItems,
+  renderDynamicNavDesktopItems,
+} from '~/composables/categories/renderCategoryMarkup'
 
 // Set true to preview logged-in auth state inside the builder
 const SIMULATE_AUTH = false
-
-// Visible text for a category link. Default: last segment of a " / "-delimited
-// displayName. Opt-in (headless=true, Ru4 only): headlessName first.
-function catLabel(c: { displayName: string, name?: string, headlessName?: string | false }, headless = false): string {
-  if (headless && c.headlessName) return c.headlessName
-  const d = c.displayName || c.name || ''
-  return d.includes(' / ') ? d.split(' / ').pop()! : d
-}
 
 function renderCategoryTree(
   categories: CategoryNode[],
@@ -100,80 +98,6 @@ function bindFlyoutAccessibility(dropdown: HTMLElement) {
       if (!row.contains(e.relatedTarget as Node | null)) close()
     })
   })
-}
-
-// "Inline" alternative to renderCategoryTree — a category with children
-// renders as a toggle row (label + chevron, not a link) whose own children
-// sit directly beneath it in normal document flow, indented one level per
-// depth, instead of popping out as an absolutely-positioned flyout. Matches
-// the accordion pattern the mobile drawer already uses, just for desktop.
-// Only leaf categories are clickable links; a parent row exists purely to
-// expand/collapse — clicking it never navigates.
-//
-// Starts pre-expanded (every level open the moment the dropdown appears, so
-// the full tree is visible with no clicking) but stays collapsible — the
-// chevron still toggles a branch closed if a shopper wants to shrink it.
-function renderCategoryTreeInline(
-  categories: CategoryNode[],
-  linkStyle: string,
-  depth = 0,
-  headless = false
-): string {
-  return categories
-    .map((cat) => {
-      const categoryQuery = cat.headlessName || cat.displayName || cat.name
-      const href = `/shop?category=${encodeURIComponent(categoryQuery)}`
-      const label = catLabel(cat, headless)
-      const indent = 16 + depth * 16
-      if (!cat.children || cat.children.length === 0) {
-        return `<a href='${href}' style='display:block;padding:6px 16px 6px ${indent}px;${linkStyle}text-decoration:none;white-space:nowrap;'>${label}</a>`
-      }
-      return `<div data-cat-inline-parent='true'>
-      <div data-cat-inline-toggle='true' style='display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 16px 6px ${indent}px;${linkStyle}font-weight:600;white-space:nowrap;cursor:pointer;'>${label}<span data-cat-inline-chevron='true' style='font-size:11px;opacity:.6;transition:transform .15s;display:inline-block;transform:rotate(180deg);'>▾</span></div>
-      <div data-cat-inline-children='true' style='display:block;'>
-        ${renderCategoryTreeInline(cat.children, linkStyle, depth + 1, headless)}
-      </div>
-    </div>`
-    })
-    .join('')
-}
-
-// Renders a mega-grid column's items, any depth deep — a child that itself
-// has children (now that buildCategoryTree supports arbitrary depth, not
-// just one level) gets its own grandchildren listed indented directly
-// beneath it in the same column, rather than the grandchildren being
-// silently omitted because the mega-grid map only ever read cat.children,
-// never child.children.
-function renderMegaColumnItems(nodes: CategoryNode[], depth = 0, headless = false): string {
-  return nodes
-    .map((node) => {
-      const query = node.headlessName || node.displayName || node.name
-      const href = `/shop?category=${encodeURIComponent(query)}`
-      const label = catLabel(node, headless)
-      const nested = (node.children ?? []).length
-        ? `<div style='padding-left:${8 + (depth + 1) * 8}px;'>${renderMegaColumnItems(node.children, depth + 1, headless)}</div>`
-        : ''
-      return `<div class='rubikx-mega-child'><a href='${href}'>${label}</a></div>${nested}`
-    })
-    .join('')
-}
-
-// Builds one mega-grid column: a bold header (linking to that node's own
-// category page), its items via renderMegaColumnItems, and a synthesized
-// "View All Products" link at the bottom (not a real category — always
-// points at the column's own header link) matching the brand-column mega
-// menu reference design (e.g. Water Innovations → Moen / Must Be A Moen,
-// each column repeating the same product-type list).
-function renderMegaColumn(header: CategoryNode, items: CategoryNode[], headless = false): string {
-  const query = header.headlessName || header.displayName || header.name
-  const href = `/shop?category=${encodeURIComponent(query)}`
-  const label = catLabel(header, headless)
-  const itemsHtml = renderMegaColumnItems(items, 0, headless)
-  return `<div>
-    <div class='rubikx-mega-header'><a href='${href}'>${label}</a></div>
-    ${itemsHtml}
-    <div class='rubikx-mega-child'><a href='${href}'>View All Products</a></div>
-  </div>`
 }
 
 // For Ru5's logoNavLinks — a flat list of plain category links plus a
@@ -411,6 +335,21 @@ async function loadRu10CategoryLinks(el: HTMLElement, companyId?: number) {
 // shared cache (see fetchCategoriesCached.ts) fixes both: every consumer
 // benefits equally, and it still re-fetches within seconds of the TTL
 // expiring rather than risking a stale company's categories indefinitely.
+// Hides a nav items container when there are no categories (and restores its
+// original inline display when categories are available again).
+function setNavContainerEmpty(container: HTMLElement, isEmpty: boolean) {
+  if (isEmpty) {
+    if (container.dataset.origDisplay === undefined) {
+      container.dataset.origDisplay = container.style.display
+    }
+    container.innerHTML = ''
+    container.style.display = 'none'
+  } else if (container.dataset.origDisplay !== undefined) {
+    container.style.display = container.dataset.origDisplay
+    delete container.dataset.origDisplay
+  }
+}
+
 function _renderDynamicNavResults(
   roots: CategoryNode[],
   desktopContainer: HTMLElement | null,
@@ -419,46 +358,17 @@ function _renderDynamicNavResults(
   dropdownInnerStyle: string,
   headless = false
 ) {
-  const emptyState = `<span style='display:block;padding:6px 0;color:#9ca3af;font-size:13px;font-style:italic;'>No categories found</span>`
-
   if (desktopContainer) {
+    setNavContainerEmpty(desktopContainer, !roots.length)
+    // Markup shared with Ru1-Navbar's static "Edit Categories" row — see
+    // renderDynamicNavDesktopItems in renderCategoryMarkup.ts.
     desktopContainer.innerHTML = roots.length
-      ? roots.map((root) => {
-          const query = root.headlessName || root.displayName || root.name
-          const href = `/shop?category=${encodeURIComponent(query)}`
-          const children = root.children ?? []
-          if (!children.length) {
-            return `<a href='${href}' style='${linkStyle}text-decoration:none;'>${headless ? catLabel(root, true) : root.displayName}</a>`
-          }
-          const hasGrouping = children.some((c) => (c.children ?? []).length > 0)
-          const dropInner = hasGrouping
-            ? children.map((c) => renderMegaColumn(c, c.children ?? [], headless)).join('')
-            : renderMegaColumn(root, children, headless)
-          const columnCount = hasGrouping ? children.length : 1
-          // data-mega-cols tells the Ru5-scoped CSS (rubikx-cat-styles) the
-          // column count, which drives the 6-track grid columns sit in
-          // (naturally adjacent, however many there are) and lets a single
-          // column span the whole box instead of just the first track.
-          //
-          // The columns live inside a data-cat-dropdown-inner wrapper, not
-          // directly in [data-cat-dropdown] — the outer box stays anchored
-          // full-nav-width (see rubikx-cat-styles) so the mega dropdown's
-          // *background* still spans edge-to-edge on any viewport width,
-          // while the inner box's own max-width/padding (dropdownInnerStyle,
-          // built in loadDynamicNav from this nav's own data-padding-x) line
-          // its columns up with wherever the header row's real content
-          // starts/ends — same left edge "Home" and every category sit at.
-          return `<div data-cat-nav='true' data-mega='true' data-mega-cols='${columnCount}' style='position:relative;display:inline-block;'>
-            <a href='${href}' style='${linkStyle}text-decoration:none;cursor:pointer;'>${headless ? catLabel(root, true) : root.displayName} ▾</a>
-            <div data-cat-dropdown='true' style='display:none;position:absolute;top:100%;left:0;background:#fff;min-width:200px;box-shadow:0 4px 12px rgba(0,0,0,0.1);border-radius:8px;padding:8px 0;z-index:100;margin-top:-2px;padding-top:4px;'>
-              <div data-cat-dropdown-inner='true' style='${dropdownInnerStyle}'>${dropInner}</div>
-            </div>
-          </div>`
-        }).join('')
-      : emptyState
+      ? renderDynamicNavDesktopItems(roots, linkStyle, dropdownInnerStyle, headless)
+      : ''
   }
 
   if (mobileContainer) {
+    setNavContainerEmpty(mobileContainer, !roots.length)
     if (roots.length) {
       // Same as Ru1-Navbar's inline CategoryNav: renderCategoryTreeInline
       // starts every branch pre-expanded, and bindInlineCategoryToggles
@@ -467,7 +377,7 @@ function _renderDynamicNavResults(
       mobileContainer.innerHTML = renderCategoryTreeInline(roots, linkStyle, 0, headless)
       bindInlineCategoryToggles(mobileContainer)
     } else {
-      mobileContainer.innerHTML = emptyState
+      mobileContainer.innerHTML = ''
     }
   }
 }
@@ -519,7 +429,11 @@ async function loadDynamicNav(el: HTMLElement, companyId?: number) {
   try {
     const flat = await fetchCategoriesCached(companyId)
     const headless = isHeadlessCategories(el)
-    const roots = buildCategoryTree(flat, { atomicNames: headless }).slice(0, maxCategories)
+    const tree = buildCategoryTree(flat, { atomicNames: headless })
+    // A navbar with no data-max-categories at all (Ru1-Navbar, whose "Edit
+    // Categories" box replaces the limit) shows every category; others keep
+    // their max as before.
+    const roots = el.dataset.maxCategories === undefined ? tree : tree.slice(0, maxCategories)
 
     const liveSection = componentId
       ? document.querySelector<HTMLElement>(`section[data-componentid="${componentId}"]`)
@@ -536,8 +450,8 @@ async function loadDynamicNav(el: HTMLElement, companyId?: number) {
       : el.closest('section')
     const liveDesktop = liveSection?.querySelector<HTMLElement>('[data-ru5-desktop-items]') ?? desktopContainer
     const liveMobile = liveSection?.querySelector<HTMLElement>('[data-ru5-mobile-items]') ?? mobileContainer
-    if (liveDesktop) liveDesktop.innerHTML = ''
-    if (liveMobile) liveMobile.innerHTML = ''
+    if (liveDesktop) { liveDesktop.innerHTML = ''; setNavContainerEmpty(liveDesktop, true) }
+    if (liveMobile) { liveMobile.innerHTML = ''; setNavContainerEmpty(liveMobile, true) }
   }
 }
 
