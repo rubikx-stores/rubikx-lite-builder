@@ -722,6 +722,7 @@ export const ru3MegaHeaderFields: FieldConfig[] = [
   { key: '_h_font', label: 'Font', type: 'header' },
   fontField('fontFamily', 'Font Family'),
 
+  { key: '_h_branding', label: 'Branding', type: 'header' },
   { key: 'logoUrl',         label: 'Logo Image',           type: 'image',
     placeholder: 'https://example.com/logo.png', noAspectRatio: true       },
   { key: 'logoText',        label: 'Brand Name',           type: 'text',
@@ -734,6 +735,7 @@ export const ru3MegaHeaderFields: FieldConfig[] = [
     options: ['400', '500', '600', '700', '800']                            },
   fontField('brandFont', 'Brand Font'),
 
+  { key: '_h_navigation', label: 'Navigation', type: 'header' },
   {
     key: 'navLinks', label: 'Nav Links', type: 'list',
     listFields: [
@@ -770,6 +772,7 @@ export const ru3MegaHeaderFields: FieldConfig[] = [
     options: ['400', '500', '600', '700']                                    },
   fontField('linkFont', 'Link Font'),
 
+  { key: '_h_buttons', label: 'Buttons', type: 'header' },
   { key: 'showSearch',    label: 'Show Search Icon',    type: 'toggle' },
   { key: 'searchBarWidth', label: 'Search Bar Width (px)', type: 'number',
     placeholder: '1280'                                                    },
@@ -782,7 +785,10 @@ export const ru3MegaHeaderFields: FieldConfig[] = [
   { key: 'accountLoginLabel',    label: 'Account Dropdown: Login Label',    type: 'text', placeholder: 'Login'    },
   { key: 'accountCartLabel',     label: 'Account Dropdown: Cart Label',     type: 'text', placeholder: 'My Cart'  },
 
+  { key: '_h_style', label: 'Style', type: 'header' },
   { key: 'bgColor',         label: 'Background Colour',       type: 'color'   },
+
+  { key: '_h_layout', label: 'Layout', type: 'header' },
   { key: 'paddingY',        label: 'Vertical Padding (px)',   type: 'number',
     placeholder: '12'                                                        },
   { key: 'paddingX',        label: 'Horizontal Padding (px)', type: 'number',
@@ -4498,7 +4504,7 @@ function buildRu3BannerHtml(data: Ru3BannerData): string {
     : ''
 
   return `<div style="${bannerBg}${bannerAspect}min-height:${data.bannerHeight}px;padding:2.5rem 0;display:flex;flex-direction:column;justify-content:flex-end;box-sizing:border-box;">
-    <div style="max-width:80rem;margin:0 auto;padding:0 2rem;display:flex;flex-direction:column;align-items:${bannerItems};text-align:${bannerTextAlign};width:100%;box-sizing:border-box;">
+    <div style="max-width:100rem;margin:0 auto;padding:0 2rem;display:flex;flex-direction:column;align-items:${bannerItems};text-align:${bannerTextAlign};width:100%;box-sizing:border-box;">
       <h2 style="font-size:min(2.75rem,9vw);font-weight:800;color:${data.bannerTitleColor};margin:0;line-height:1.1;${fontCss(data.bannerTitleFont, data.fontFamily)}">${data.bannerTitle}</h2>
     </div>
   </div>
@@ -4973,8 +4979,12 @@ export const ru2FooterFields: FieldConfig[] = [
   { key: '_h_font', label: 'Font', type: 'header' },
   fontField('fontFamily', 'Font Family'),
 
+
+  { key: '_h_content', label: 'Content', type: 'header' },
   { key: 'copyright', label: 'Copyright Text', type: 'text', placeholder: '© 2026 Your Company, Inc.' },
   fontField('copyrightFont', 'Copyright Font'),
+
+  { key: '_h_social', label: 'Social Links', type: 'header' },
   {
     key: 'socials', label: 'Social Links', type: 'list',
     listFields: [
@@ -4982,8 +4992,12 @@ export const ru2FooterFields: FieldConfig[] = [
     ],
   },
   { key: 'iconPosition', label: 'Icon Position', type: 'select', options: ['left', 'center', 'right'] },
+
+  { key: '_h_style', label: 'Style', type: 'header' },
   { key: 'bgColor',   label: 'Background Color', type: 'color' },
   { key: 'textColor', label: 'Text Color',        type: 'color' },
+
+  { key: '_h_layout', label: 'Layout', type: 'header' },
   { key: 'paddingY',  label: 'Vertical Padding',  type: 'number', placeholder: '20' },
   { key: 'paddingX',  label: 'Horizontal Padding', type: 'number', placeholder: '32' },
 ]
@@ -5951,7 +5965,11 @@ export const ru1AboutFields: FieldConfig[] = [
   { key: '_h_font', label: 'Font', type: 'header' },
   fontField('fontFamily', 'Font Family'),
 
+
+  { key: '_h_style', label: 'Style', type: 'header' },
   { key: 'sectionBgColor',  label: 'Section Background',    type: 'color' },
+
+  { key: '_h_content', label: 'Content', type: 'header' },
   { key: 'title',           label: 'Section Title',         type: 'text',   placeholder: 'e.g. About Us' },
   { key: 'titleColor',      label: 'Title Colour',          type: 'color' },
   { key: 'titleAlign',      label: 'Title Alignment',       type: 'select', options: ['left', 'center', 'right'] },
@@ -5960,6 +5978,8 @@ export const ru1AboutFields: FieldConfig[] = [
   { key: 'description',     label: 'Description',           type: 'textarea',   placeholder: 'Short intro paragraph…' },
   { key: 'descriptionAlign',label: 'Description Alignment', type: 'select', options: ['left', 'center', 'right'] },
   fontField('descriptionFont', 'Description Font'),
+
+  { key: '_h_button', label: 'Button', type: 'header' },
   { key: 'ctaHref',         label: 'Button URL',            type: 'url',    placeholder: 'https://...' },
   { key: 'ctaLabel',        label: 'Button Text',           type: 'text',   placeholder: 'e.g. Contact Us' },
   { key: 'showCta',         label: 'Show Button',           type: 'toggle' },
@@ -5967,8 +5987,12 @@ export const ru1AboutFields: FieldConfig[] = [
   { key: 'ctaAlign',          label: 'Button Alignment',    type: 'select', options: ['left', 'center', 'right'] },
   { key: 'buttonAnimation',   label: 'Button Hover Effect', type: 'select', options: ['None', 'Lift up', 'Grow bigger', 'Glow'] },
   fontField('buttonFont', 'Button Font'),
+
+  { key: '_h_image', label: 'Image', type: 'header' },
   { key: 'image',             label: 'Cover Image',         type: 'image' },
   { key: 'imageOpacity',     label: 'Image Opacity (0 = invisible, 100 = fully visible)', type: 'number', placeholder: '100', unit: '%' },
+
+  { key: '_h_stats', label: 'Stats', type: 'header' },
   { key: 'showStats',      label: 'Show Stats Cards',      type: 'toggle' },
   { key: 'statsBgColor',   label: 'Stats Card Background', type: 'color' },
   { key: 'statsIconColor', label: 'Stats Icon Colour',     type: 'color' },
@@ -6904,12 +6928,18 @@ export const ru1FaqFields: FieldConfig[] = [
   { key: '_h_font', label: 'Font', type: 'header' },
   fontField('fontFamily', 'Font Family'),
 
+
+  { key: '_h_style', label: 'Style', type: 'header' },
   { key: 'sectionBgColor', label: 'Section Background',   type: 'color' },
+
+  { key: '_h_title', label: 'Title', type: 'header' },
   { key: 'title',          label: 'Section Title',        type: 'text',   placeholder: 'e.g. Frequently asked questions' },
   { key: 'titleColor',     label: 'Title Colour',         type: 'color' },
   { key: 'titleAlign',     label: 'Title Alignment',      type: 'select', options: ['left', 'center', 'right'] },
   { key: 'titleWeight',    label: 'Title Weight',         type: 'select', options: ['Normal', 'Medium', 'Semibold', 'Bold', 'Extrabold'] },
   fontField('titleFont', 'Title Font'),
+
+  { key: '_h_subtitle', label: 'Subtitle', type: 'header' },
   { key: 'subtitleText',      label: 'Subtitle Text (before link)', type: 'textarea', placeholder: "Have a different question…" },
   { key: 'subtitleLinkText',  label: 'Subtitle Link Label',         type: 'text', placeholder: 'e.g. sending us an email' },
   { key: 'subtitleLinkHref',  label: 'Subtitle Link URL',           type: 'url',  placeholder: 'https://...' },
@@ -6919,12 +6949,16 @@ export const ru1FaqFields: FieldConfig[] = [
   { key: 'subtitleAlign',     label: 'Subtitle Alignment',          type: 'select', options: ['left', 'center', 'right'] },
   { key: 'subtitleWeight',    label: 'Subtitle Weight',             type: 'select', options: ['Normal', 'Medium', 'Semibold', 'Bold', 'Extrabold'] },
   fontField('subtitleFont', 'Subtitle Font'),
+
+  { key: '_h_faq_style', label: 'FAQ Style', type: 'header' },
   { key: 'questionColor',     label: 'Question Colour',             type: 'color' },
   fontField('questionFont', 'Question Font'),
   { key: 'answerColor',    label: 'Answer Colour',        type: 'color' },
   fontField('answerFont', 'Answer Font'),
   { key: 'iconColor',      label: 'Icon Colour (+/−)',    type: 'color' },
   { key: 'dividerColor',   label: 'Divider Line Colour',  type: 'color' },
+
+  { key: '_h_faq_items', label: 'FAQ Items', type: 'header' },
   {
     key: 'faqs', label: 'FAQ Items', type: 'list',
     listFields: [
