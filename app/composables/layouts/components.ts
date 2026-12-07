@@ -4169,8 +4169,17 @@ export interface Ru3ContactFormData {
   contactMessageAlign: string
 
   sectionBgColor: string
-  paddingY: number
-  paddingX: number
+  // Form area wrapper (the <div> around the form row), all in rem:
+  // max-width, then padding top / left+right / bottom. margin:0 auto and
+  // box-sizing:border-box are fixed. Defaults 90 / 1 / 2 / 0.
+  formWrapperMaxWidth: number
+  formWrapperPaddingTop: number
+  formWrapperPaddingX: number
+  formWrapperPaddingBottom: number
+  // Replaced by the formWrapper* fields above; no longer rendered. Kept
+  // optional only so previously saved blocks stay type-valid.
+  paddingY?: number
+  paddingX?: number
   formMaxWidth: number
   formAlign: string
 
@@ -4245,8 +4254,10 @@ export const ru3ContactFormDefaults: Ru3ContactFormData = {
   contactMessageAlign: 'left',
 
   sectionBgColor: '#ffffff',
-  paddingY: 48,
-  paddingX: 24,
+  formWrapperMaxWidth: 90,
+  formWrapperPaddingTop: 1,
+  formWrapperPaddingX: 2,
+  formWrapperPaddingBottom: 0,
   formMaxWidth: 640,
   formAlign: 'left',
 
@@ -4338,8 +4349,10 @@ export const ru3ContactFormFields: FieldConfig[] = [
 
   { key: '_h_layout', label: 'Form Layout', type: 'header' },
   { key: 'sectionBgColor', label: 'Section Background', type: 'color' },
-  { key: 'paddingY', label: 'Vertical Padding', type: 'number', unit: 'px', step: 4, placeholder: '48' },
-  { key: 'paddingX', label: 'Horizontal Padding', type: 'number', unit: 'px', step: 4, placeholder: '24' },
+  { key: 'formWrapperMaxWidth', label: 'Form Area Max Width', type: 'number', unit: 'rem', step: 1, placeholder: '90' },
+  { key: 'formWrapperPaddingTop', label: 'Form Area Top Padding', type: 'number', unit: 'rem', step: 0.25, placeholder: '1' },
+  { key: 'formWrapperPaddingX', label: 'Form Area Side Padding', type: 'number', unit: 'rem', step: 0.25, placeholder: '2' },
+  { key: 'formWrapperPaddingBottom', label: 'Form Area Bottom Padding', type: 'number', unit: 'rem', step: 0.25, placeholder: '0' },
   { key: 'formMaxWidth', label: 'Form Max Width', type: 'number', unit: 'px', step: 20, placeholder: '640' },
   { key: 'formAlign', label: 'Form Alignment', type: 'select', options: ['left', 'center', 'right'] },
 
@@ -4420,8 +4433,10 @@ export const ru3FormBannerFields: FieldConfig[] = [
 
   { key: '_h_layout', label: 'Form Layout', type: 'header' },
   { key: 'sectionBgColor', label: 'Section Background', type: 'color' },
-  { key: 'paddingY', label: 'Vertical Padding', type: 'number', unit: 'px', step: 4, placeholder: '48' },
-  { key: 'paddingX', label: 'Horizontal Padding', type: 'number', unit: 'px', step: 4, placeholder: '24' },
+  { key: 'formWrapperMaxWidth', label: 'Form Area Max Width', type: 'number', unit: 'rem', step: 1, placeholder: '90' },
+  { key: 'formWrapperPaddingTop', label: 'Form Area Top Padding', type: 'number', unit: 'rem', step: 0.25, placeholder: '1' },
+  { key: 'formWrapperPaddingX', label: 'Form Area Side Padding', type: 'number', unit: 'rem', step: 0.25, placeholder: '2' },
+  { key: 'formWrapperPaddingBottom', label: 'Form Area Bottom Padding', type: 'number', unit: 'rem', step: 0.25, placeholder: '0' },
   { key: 'formMaxWidth', label: 'Form Max Width', type: 'number', unit: 'px', step: 20, placeholder: '640' },
   { key: 'formAlign', label: 'Form Alignment', type: 'select', options: ['left', 'center', 'right'] },
 
@@ -4504,7 +4519,7 @@ function buildRu3BannerHtml(data: Ru3BannerData): string {
     : ''
 
   return `<div style="${bannerBg}${bannerAspect}min-height:${data.bannerHeight}px;padding:2.5rem 0;display:flex;flex-direction:column;justify-content:flex-end;box-sizing:border-box;">
-    <div style="max-width:100rem;margin:0 auto;padding:0 2rem;display:flex;flex-direction:column;align-items:${bannerItems};text-align:${bannerTextAlign};width:100%;box-sizing:border-box;">
+    <div style="max-width:90rem;margin:0 auto;padding:0 2rem;display:flex;flex-direction:column;align-items:${bannerItems};text-align:${bannerTextAlign};width:100%;box-sizing:border-box;">
       <h2 style="font-size:min(2.75rem,9vw);font-weight:800;color:${data.bannerTitleColor};margin:0;line-height:1.1;${fontCss(data.bannerTitleFont, data.fontFamily)}">${data.bannerTitle}</h2>
     </div>
   </div>
@@ -4611,16 +4626,32 @@ function buildRu3ContactFormHtml(data: Ru3ContactFormData): { html: string; reso
   // that walks `fields` show a visible "Email From"/"Email To" label for
   // every entry regardless of field_type.
   const contactMessageHtml = data.showContactMessage !== false && data.contactMessage
-    ? `<div style="max-width:100rem;margin:0 auto;padding:1rem 2rem 0;font-size:1rem;line-height:1.7;color:#374151;text-align:${data.contactMessageAlign || 'left'};">${data.contactMessage}</div>`
+    ? `<div style="max-width:90rem;margin:0 auto;padding:1rem 2rem 0;font-size:1rem;line-height:1.7;color:#374151;text-align:${data.contactMessageAlign || 'left'};">${data.contactMessage}</div>`
     : ''
 
   const pageTitleHtml = data.showPageTitle !== false
     ? `<h1 style="max-width:100rem;margin:0 auto;padding:1rem 2rem 0;font-size:min(2.25rem,7vw);font-weight:700;color:${data.pageTitleColor};${fontCss(data.pageTitleFont, data.fontFamily)}">${data.pageTitle}</h1>`
     : ''
 
-  const html = `${pageTitleHtml}${contactMessageHtml}<div style="padding:${data.paddingY}px min(${data.paddingX}px,6vw);">
+  // The form row below uses flex-wrap:nowrap so the info panel stays beside
+  // the form above 900px (both shrink to fit; the panel keeps min-width
+  // 220px) instead of wrapping under the submit button. The 900px media
+  // rule still stacks them on mobile.
+  //
+  // Form area wrapper — values from the "Form Layout" panel (rem). remOr
+  // falls back to the defaults for blocks saved before these fields
+  // existed; 0 is a valid value, so it's not treated as missing.
+  const remOr = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
+  const wrapperStyle = [
+    `max-width:${remOr(data.formWrapperMaxWidth, 90)}rem`,
+    'margin:0 auto',
+    `padding:${remOr(data.formWrapperPaddingTop, 1)}rem ${remOr(data.formWrapperPaddingX, 2)}rem ${remOr(data.formWrapperPaddingBottom, 0)}rem`,
+    'box-sizing:border-box',
+  ].join(';')
+
+  const html = `${pageTitleHtml}${contactMessageHtml}<div style="${wrapperStyle};">
     <style>@media(max-width:900px){[data-ru3form-row]{flex-direction:column!important;}[data-ru3form-info]{max-width:100%!important;}}</style>
-    <div data-ru3form-row="true" style="display:flex;align-items:flex-start;gap:10rem;flex-wrap:wrap;width:100%;max-width:${(data.formMaxWidth ?? 640) + (infoPanelHtml ? 520 : 0)}px;margin:${formRowMargin};box-sizing:border-box;">
+    <div data-ru3form-row="true" style="display:flex;align-items:flex-start;gap:10rem;flex-wrap:nowrap;width:100%;max-width:${(data.formMaxWidth ?? 640) + (infoPanelHtml ? 520 : 0)}px;margin:${formRowMargin};box-sizing:border-box;">
       <form enctype="multipart/form-data" style="flex:1 1 ${data.formMaxWidth ?? 640}px;max-width:${data.formMaxWidth ?? 640}px;box-sizing:border-box;">
         <input type="hidden" name="email_from" value="${data.submitFromEmail ?? ''}" />
         <input type="hidden" name="email_to" value="${data.submitToEmail ?? ''}" />
