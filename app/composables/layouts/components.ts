@@ -4625,12 +4625,15 @@ function buildRu3ContactFormHtml(data: Ru3ContactFormData): { html: string; reso
   // Duplicating them into this metadata array made a downstream renderer
   // that walks `fields` show a visible "Email From"/"Email To" label for
   // every entry regardless of field_type.
+  // Title + message share the form wrapper's max-width so all three stay
+  // left-aligned with each other at any viewport width.
+  const ru3MaxWidthRem = typeof data.formWrapperMaxWidth === 'number' && Number.isFinite(data.formWrapperMaxWidth) ? data.formWrapperMaxWidth : 90
   const contactMessageHtml = data.showContactMessage !== false && data.contactMessage
-    ? `<div style="max-width:90rem;margin:0 auto;padding:1rem 2rem 0;font-size:1rem;line-height:1.7;color:#374151;text-align:${data.contactMessageAlign || 'left'};">${data.contactMessage}</div>`
+    ? `<div style="max-width:${ru3MaxWidthRem}rem;margin:0 auto;padding:1rem 2rem 0;box-sizing:border-box;font-size:1rem;line-height:1.7;color:#374151;text-align:${data.contactMessageAlign || 'left'};">${data.contactMessage}</div>`
     : ''
 
   const pageTitleHtml = data.showPageTitle !== false
-    ? `<h1 style="max-width:100rem;margin:0 auto;padding:1rem 2rem 0;font-size:min(2.25rem,7vw);font-weight:700;color:${data.pageTitleColor};${fontCss(data.pageTitleFont, data.fontFamily)}">${data.pageTitle}</h1>`
+    ? `<h1 style="max-width:${ru3MaxWidthRem}rem;margin:0 auto;padding:1rem 2rem 0;box-sizing:border-box;font-size:min(2.25rem,7vw);font-weight:700;color:${data.pageTitleColor};${fontCss(data.pageTitleFont, data.fontFamily)}">${data.pageTitle}</h1>`
     : ''
 
   // The form row below uses flex-wrap:nowrap so the info panel stays beside
