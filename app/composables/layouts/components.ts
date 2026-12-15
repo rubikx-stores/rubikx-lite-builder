@@ -7959,29 +7959,37 @@ export function renderRu1Faq(data: Ru1FaqData): string {
   const fontWeight = weightMap[data.titleWeight] ?? '600'
   const subtitleWeight = weightMap[data.subtitleWeight] ?? '400'
 
+  // Native <details>/<summary>: toggles with zero JavaScript, so it works on the
+  // published page (where inline onclick is stripped and our hydration script
+  // may not run) exactly as in the builder. +/− icon is CSS-driven.
+  const faqStyle = `<style>
+.ru1-faq-d>summary{list-style:none;}
+.ru1-faq-d>summary::-webkit-details-marker{display:none;}
+.ru1-faq-d .ru1-faq-icon::after{content:'+';}
+.ru1-faq-d[open] .ru1-faq-icon::after{content:'\\2212';}
+</style>`
   const faqItems = (data.faqs ?? []).map((faq, faqIdx) => `
-    <div class="ru1-faq-item" style="border-top:1px solid ${data.dividerColor};padding:1.5rem 0;">
-      <dt>
-        <button onclick="var p=this.closest('.ru1-faq-item');var ans=p.querySelector('.ru1-faq-ans');var icon=p.querySelector('.ru1-faq-icon');var isOpen=ans.style.display!=='none';ans.style.display=isOpen?'none':'block';icon.textContent=isOpen?'+':'−';" style="display:flex;width:100%;align-items:flex-start;justify-content:space-between;text-align:left;background:none;border:none;cursor:pointer;padding:0;">
-          <span data-field-key="question" data-list-key="faqs" data-list-index="${faqIdx}" style="font-size:1rem;font-weight:600;line-height:1.75;color:${data.questionColor};${fontCss(data.questionFont, data.fontFamily)}">${faq.question}</span>
-          <span style="margin-left:1.5rem;display:flex;height:1.75rem;align-items:center;flex-shrink:0;">
-            <span class="ru1-faq-icon" style="font-size:1.375rem;font-weight:300;color:${data.iconColor};line-height:1;user-select:none;">+</span>
-          </span>
-        </button>
-      </dt>
-      <dd class="ru1-faq-ans" style="display:none;margin-top:0.5rem;padding-right:3rem;margin-bottom:0;">
+    <details class="ru1-faq-item ru1-faq-d" style="border-top:1px solid ${data.dividerColor};padding:1.5rem 0;">
+      <summary style="display:flex;width:100%;align-items:flex-start;justify-content:space-between;text-align:left;cursor:pointer;padding:0;">
+        <span data-field-key="question" data-list-key="faqs" data-list-index="${faqIdx}" style="font-size:1rem;font-weight:600;line-height:1.75;color:${data.questionColor};${fontCss(data.questionFont, data.fontFamily)}">${faq.question}</span>
+        <span style="margin-left:1.5rem;display:flex;height:1.75rem;align-items:center;flex-shrink:0;">
+          <span class="ru1-faq-icon" style="font-size:1.375rem;font-weight:300;color:${data.iconColor};line-height:1;user-select:none;"></span>
+        </span>
+      </summary>
+      <div class="ru1-faq-ans" style="margin-top:0.5rem;padding-right:3rem;">
         <p data-field-key="answer" data-list-key="faqs" data-list-index="${faqIdx}" style="font-size:1rem;line-height:1.75;color:${data.answerColor};margin:0;${fontCss(data.answerFont, data.fontFamily)}">${faq.answer}</p>
-      </dd>
-    </div>`).join('\n')
+      </div>
+    </details>`).join('\n')
 
   return `<section data-component-title="Ru1-FAQ" data-component-props="${encodeURIComponent(JSON.stringify(data))}" style="background:${data.sectionBgColor};padding:6rem 0;${fontCss(undefined, data.fontFamily)}">
   <div style="margin:0 auto;max-width:80rem;padding:0 2rem;">
     <div style="margin:0 auto;max-width:56rem;">
       <h2 style="font-size:min(2.5rem,7vw);font-weight:${fontWeight};letter-spacing:-0.025em;color:${data.titleColor};text-align:${data.titleAlign};margin:0 0 1.5rem;${fontCss(data.titleFont, data.fontFamily)}">${data.title}</h2>
       <p style="font-size:1rem;line-height:1.75;font-weight:${subtitleWeight};color:${data.subtitleColor};text-align:${data.subtitleAlign};margin:0 0 4rem;${fontCss(data.subtitleFont, data.fontFamily)}">${data.subtitleText} <a href="${data.subtitleLinkHref}" style="font-weight:600;color:${data.subtitleLinkColor};text-decoration:none;" onmouseover="this.style.opacity='0.75'" onmouseout="this.style.opacity='1'">${data.subtitleLinkText}</a> ${data.subtitleAfterLink}</p>
-      <dl style="border-bottom:1px solid ${data.dividerColor};margin:0;padding:0;">
+      ${faqStyle}
+      <div data-rubikx-component="FaqAccordion" data-on-mount="loadFaqAccordion" style="border-bottom:1px solid ${data.dividerColor};">
         ${faqItems}
-      </dl>
+      </div>
     </div>
   </div>
 </section>`

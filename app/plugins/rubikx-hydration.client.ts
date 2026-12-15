@@ -995,10 +995,14 @@ function loadMobileNav(el: HTMLElement) {
 // so here we drive it manually: preventDefault stops the native toggle from
 // also firing (no double toggle) and stopPropagation stops the builder from
 // hijacking the click. Idempotent via data-faqWired so re-renders don't stack.
+const _faqWired = new WeakSet<HTMLElement>()
 function loadFaqAccordion(el: HTMLElement) {
-  el.querySelectorAll<HTMLElement>('details.ru2-faqb-item > summary').forEach((summary) => {
-    if (summary.dataset.faqWired === '1') return
-    summary.dataset.faqWired = '1'
+  el.querySelectorAll<HTMLElement>('details.ru2-faqb-item > summary, details.ru1-faq-d > summary').forEach((summary) => {
+    // WeakSet, not a data- attribute: attributes get saved into the page HTML,
+    // so a reloaded block would look "wired" while having no listener.
+    summary.removeAttribute('data-faq-wired')
+    if (_faqWired.has(summary)) return
+    _faqWired.add(summary)
     summary.addEventListener('click', (e) => {
       e.preventDefault()
       e.stopPropagation()
@@ -1006,6 +1010,35 @@ function loadFaqAccordion(el: HTMLElement) {
       if (details) details.open = !details.open
     })
   })
+}
+
+// Ru1-FAQ accordion. Inline onclick attributes are stripped from published
+// HTML, so the toggle is driven from one capture-phase listener on window
+// (installed by installRu1FaqListener). Capture phase runs before the builder's
+// own bubbling click handlers (block selection) can swallow the click, and it
+// needs no per-element shell, so previously published pages work too.
+function toggleRu1Faq(btn: HTMLElement) {
+  const item = btn.closest('.ru1-faq-item')
+  const ans = item?.querySelector<HTMLElement>('.ru1-faq-ans')
+  const icon = item?.querySelector<HTMLElement>('.ru1-faq-icon')
+  if (!ans) return
+  const isOpen = getComputedStyle(ans).display !== 'none'
+  ans.style.display = isOpen ? 'none' : 'block'
+  if (icon) icon.textContent = isOpen ? '+' : '−'
+}
+
+function installRu1FaqListener() {
+  if ((window as any).__rbxRu1FaqDelegated) return
+  ;(window as any).__rbxRu1FaqDelegated = true
+  window.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement | null)?.closest?.('.ru1-faq-item dt button')
+    if (btn) toggleRu1Faq(btn as HTMLElement)
+  }, true)
+}
+
+// Kept so pages carrying data-on-mount="loadRu1FaqAccordion" don't warn.
+function loadRu1FaqAccordion(_el: HTMLElement) {
+  installRu1FaqListener()
 }
 
 // Mirrors components.ts's CARD_SHADOW_PRESETS — kept as its own small copy
@@ -1170,6 +1203,7 @@ const HANDLERS: Record<string, (el: HTMLElement, companyId?: number) => void> =
     loadAuthState,
     loadSearch,
     loadFaqAccordion,
+    loadRu1FaqAccordion,
     loadProductGrid,
   }
 
@@ -1191,6 +1225,7 @@ function hydrateElement(el: HTMLElement, companyId?: number) {
 
 export function hydrateComponents(companyId?: number) {
   _lastCompanyId = companyId
+  installRu1FaqListener()
   // Inject responsive navbar CSS for the live Odoo site (where main.css is not loaded).
   // main.css covers the builder; this covers the live site. Same selectors, same rules.
   if (!document.getElementById('rubikx-nav-styles')) {
