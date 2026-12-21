@@ -2135,8 +2135,21 @@ export class PageBuilderService {
     // Also remove from the root element itself if present
     clone.removeAttribute('hovered')
     clone.removeAttribute('selected')
+    this.stripTransientUiState(clone)
 
     return clone
+  }
+
+  /**
+   * Removes runtime-only UI state that must never be persisted/published:
+   * an accordion left open in the canvas (`<details open>`) and the
+   * `data-faq-wired` marker set by the host app's hydration script.
+   * @param {ParentNode} root - Element or document whose subtree is cleaned.
+   * @private
+   */
+  private stripTransientUiState(root: ParentNode): void {
+    root.querySelectorAll('details[open]').forEach((el) => el.removeAttribute('open'))
+    root.querySelectorAll('[data-faq-wired]').forEach((el) => el.removeAttribute('data-faq-wired'))
   }
 
   /**
@@ -2492,6 +2505,7 @@ export class PageBuilderService {
 
           if (section) {
             section.removeAttribute('data-componentid') // Remove the data-componentid attribute
+            this.stripTransientUiState(section)
             return section.outerHTML
           }
 
