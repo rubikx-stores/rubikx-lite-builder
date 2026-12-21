@@ -972,7 +972,9 @@ export interface Ru1FooterData {
   contactPhone: string
   contactUsLabel: string
   contactUsUrl: string
+  contactLinksColor: string
   connectNotes: { position: 'top' | 'above_contact_us' | 'above_email' | 'above_phone' | 'bottom'; text: string }[]
+  connectNotesColor: string
   showConnectIcons: boolean
   connectIconColor: string
   connectIconStyle: 'outline' | 'filled'
@@ -980,6 +982,7 @@ export interface Ru1FooterData {
   socials: { href: string }[]
   copyright: string
   copyrightAlign: string
+  copyrightColor: string
   bgColor: string
   textColor: string
   linkColor: string
@@ -995,6 +998,7 @@ export interface Ru1FooterData {
   showConnectWithUs: boolean
   aboutAlign: 'left' | 'center' | 'right'
   aboutMode: 'text' | 'logo'
+  aboutTextColor: string
   aboutLogoUrl: string
   aboutLogoWidth: number
   aboutLogoHeight: number
@@ -1018,7 +1022,9 @@ export const ru1FooterDefaults: Ru1FooterData = {
   contactPhone: '+1 000-000-0000',
   contactUsLabel: 'Contact us',
   contactUsUrl: '/contactus',
+  contactLinksColor: '',
   connectNotes: [],
+  connectNotesColor: '',
   showConnectIcons: false,
   connectIconColor: '',
   connectIconStyle: 'outline',
@@ -1026,6 +1032,7 @@ export const ru1FooterDefaults: Ru1FooterData = {
   socials: [],
   copyright: '© Your Store. All rights reserved.',
   copyrightAlign: 'center',
+  copyrightColor: '',
   bgColor: '#f9fafb',
   textColor: '#374151',
   linkColor: '#111827',
@@ -1041,6 +1048,7 @@ export const ru1FooterDefaults: Ru1FooterData = {
   showConnectWithUs: true,
   aboutAlign: 'left',
   aboutMode: 'text',
+  aboutTextColor: '',
   aboutLogoUrl: '',
   aboutLogoWidth: 120,
   aboutLogoHeight: 40,
@@ -1120,9 +1128,11 @@ export const ru1FooterFields: FieldConfig[] = [
 
   { key: '_h_style', label: 'Style', type: 'header' },
   { key: 'bgColor', label: 'Background Color', type: 'color' },
-  { key: 'textColor', label: 'Text Color', type: 'color' },
-  { key: 'linkColor', label: 'Link Color', type: 'color' },
   { key: 'headingColor', label: 'Heading Color', type: 'color' },
+  { key: 'aboutTextColor', label: 'About Us Text Color', type: 'color' },
+  { key: 'contactLinksColor', label: 'Connect with us subititle color', type: 'color' },
+  { key: 'connectNotesColor', label: 'Connect With Us Custom Text Color', type: 'color' },
+  { key: 'copyrightColor', label: 'Copyright Text Color', type: 'color' },
   { key: 'borderStyle', label: 'Border Style', type: 'select', options: ['none', 'solid', 'dashed', 'dotted'] },
   { key: 'borderWidth', label: 'Border Width', type: 'number', unit: 'px', step: 1, placeholder: '1' },
   { key: 'borderColor', label: 'Border Color', type: 'color' },
@@ -1178,7 +1188,7 @@ export function renderRu1Footer(data: Ru1FooterData): string {
       </div>`
     : `<div style="width:100%;text-align:${data.aboutAlign || 'left'};">
         <h3 style="${hStyle}">About Us</h3>
-        <p data-field-key="tagline" style="${pStyle}white-space:pre-line;">${data.tagline}</p>
+        <p data-field-key="tagline" style="${pStyle}white-space:pre-line;${data.aboutTextColor ? `color:${data.aboutTextColor};` : ''}">${data.tagline}</p>
       </div>`
   // Social icons row — platform + brand colour auto-detected from each URL.
   const socialIcons = (data.socials ?? []).map(s => socialIconHtml(s.href)).filter(Boolean)
@@ -1194,16 +1204,18 @@ export function renderRu1Footer(data: Ru1FooterData): string {
   // empty-looking one — lets a merchant show e.g. only 2 of the 3 rows by
   // clearing that field, without needing the master toggle off, matching
   // how a blank Social Link row already renders no icon.
+  const contactAStyle = data.contactLinksColor ? `${aStyle}color:${data.contactLinksColor};` : aStyle
   const connectRow = (iconSvg: string, href: string, label: string) =>
     label?.trim()
-      ? `<li style="list-style:none;display:flex;align-items:center;gap:0.5rem;">${connectIconsOn ? `<span style="color:${connectIconColor};display:inline-flex;">${iconSvg}</span>` : ''}<a href="${href}" style="${aStyle}">${label}</a></li>`
+      ? `<li style="list-style:none;display:flex;align-items:center;gap:0.5rem;">${connectIconsOn ? `<span style="color:${connectIconColor};display:inline-flex;">${iconSvg}</span>` : ''}<a href="${href}" style="${contactAStyle}">${label}</a></li>`
       : ''
   // Merchant-authored freeform text pinned to one of five anchors around the
   // three fixed rows, rendered as plain (non-link) lines, e.g. "Contact: Jane Doe".
+  const notesStyle = data.connectNotesColor ? `${pStyle}color:${data.connectNotesColor};` : pStyle
   const notesFor = (pos: string) =>
     (data.connectNotes ?? [])
       .filter(n => (n.position || 'top') === pos)
-      .map(n => n.text?.trim() ? `<li style="list-style:none;${pStyle}">${n.text}</li>` : '')
+      .map(n => n.text?.trim() ? `<li style="list-style:none;${notesStyle}">${n.text}</li>` : '')
       .join('')
   const contactCol = `<div style="max-width:20rem;">
         <h3 style="${hStyle}">Connect with Us</h3>
@@ -1245,11 +1257,12 @@ export function renderRu1Footer(data: Ru1FooterData): string {
   @media(max-width:900px){
     [data-ru1-footer]{padding-left:24px!important;padding-right:24px!important;}
     [data-ru1-footer-grid]{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:2rem 1.5rem!important;}
+    [data-ru1-footer-grid]>div{justify-content:flex-start!important;}
+    [data-ru1-footer-grid]>div:nth-child(3){grid-column:1/-1!important;}
+    [data-ru1-footer-grid] div[style*="max-width:20rem"]{max-width:100%!important;}
   }
   @media(max-width:480px){
     [data-ru1-footer-grid]{grid-template-columns:minmax(0,1fr)!important;}
-    [data-ru1-footer-grid]>div{justify-content:flex-start!important;}
-    [data-ru1-footer-grid] div[style*="max-width:20rem"]{max-width:100%!important;}
   }
 </style>
 <footer data-ru1-footer="true" style="${footerStyle}">
@@ -1258,7 +1271,7 @@ export function renderRu1Footer(data: Ru1FooterData): string {
       ${orderedCols}
     </div>
     <div style="border-top:1px solid ${data.borderColor || '#e5e7eb'};margin-top:2rem;padding-top:1.5rem;text-align:${data.copyrightAlign || 'center'};">
-      <p data-field-key="copyright" style="font-size:0.875rem;color:${text};${fontCss(data.copyrightFont, data.fontFamily)}">${data.copyright}</p>
+      <p data-field-key="copyright" style="font-size:0.875rem;color:${data.copyrightColor || text};${fontCss(data.copyrightFont, data.fontFamily)}">${data.copyright}</p>
     </div>
   </div>
 </footer>
