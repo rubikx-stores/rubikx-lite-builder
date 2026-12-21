@@ -4136,6 +4136,12 @@ export interface Ru3BannerData {
   bannerBgColor: string
   bannerImage: string
   bannerImageAspectRatio: string
+  // Focal point (0-100, default 50/50 = center) and zoom (100-300, default
+  // 100 = no zoom) for bannerImage — set via the ImageFocalPointField
+  // control in the sidebar (field.focalPoint, see useBlockRegistry.ts).
+  bannerImageFocalX: number
+  bannerImageFocalY: number
+  bannerImageZoom: number
   bannerTitle: string
   bannerTitleColor: string
   bannerTitleAlign: string
@@ -4154,6 +4160,9 @@ export interface Ru3BannerData {
 export interface Ru3ContactInfoItem {
   icon: string
   value: string
+  // Optional caption shown before the value (e.g. "Location:"). Colored by
+  // the shared infoLabelColor below, not per-row.
+  label?: string
 }
 
 export interface Ru3ContactFormData {
@@ -4215,6 +4224,9 @@ export interface Ru3ContactFormData {
   infoPanelTitleWeight: string
   infoPanelTitleSize: number
   infoTextColor: string
+  // Shared color and font weight for every row's label caption (not per-row).
+  infoLabelColor: string
+  infoLabelWeight: string
   // Applies to every row's icon at once (not per-row) — 'filled' (solid) or
   // 'outline'.
   infoIconStyle: string
@@ -4229,6 +4241,9 @@ export const ru3BannerDefaults: Ru3BannerData = {
   bannerBgColor: '#0f1b2d',
   bannerImage: '',
   bannerImageAspectRatio: 'Auto',
+  bannerImageFocalX: 50,
+  bannerImageFocalY: 50,
+  bannerImageZoom: 100,
   bannerTitle: 'Contact Us',
   bannerTitleColor: '#ffffff',
   bannerTitleAlign: 'left',
@@ -4294,6 +4309,8 @@ export const ru3ContactFormDefaults: Ru3ContactFormData = {
   infoPanelTitleWeight: '700',
   infoPanelTitleSize: 20,
   infoTextColor: '#374151',
+  infoLabelColor: '#0a1e5e',
+  infoLabelWeight: '500',
   infoIconStyle: 'filled',
   infoItems: [
     { icon: 'location', value: 'Your City, Country' },
@@ -4317,7 +4334,7 @@ export const ru3BannerFields: FieldConfig[] = [
 
   { key: '_h_banner', label: 'Banner', type: 'header' },
   { key: 'bannerBgColor', label: 'Banner Background', type: 'color' },
-  { key: 'bannerImage', label: 'Banner Image (URL)', type: 'image' },
+  { key: 'bannerImage', label: 'Banner Image (URL)', type: 'image', focalPoint: true },
   { key: 'bannerImageAspectRatio', label: 'Banner Image Aspect Ratio', type: 'select', options: ['Auto', 'Wide (16:9)', 'Standard (4:3)', 'Square (1:1)', 'Tall (3:4)', 'Cinematic (21:9)'] },
   { key: 'bannerTitle', label: 'Banner Title', type: 'text', placeholder: 'e.g. Contact Us' },
   { key: 'bannerTitleColor', label: 'Banner Title Colour', type: 'color' },
@@ -4389,6 +4406,8 @@ export const ru3ContactFormFields: FieldConfig[] = [
   { key: 'infoPanelTitleWeight', label: 'Info Panel Title Weight', type: 'select', options: ['400', '500', '600', '700', '800'] },
   { key: 'infoPanelTitleSize', label: 'Info Panel Title Size', type: 'number', unit: 'px', step: 1, placeholder: '20' },
   { key: 'infoTextColor', label: 'Info Text Colour', type: 'color' },
+  { key: 'infoLabelColor', label: 'Info Label Colour', type: 'color' },
+  { key: 'infoLabelWeight', label: 'Info Label Weight', type: 'select', options: ['400', '500', '600', '700', '800'] },
   { key: 'infoIconStyle', label: 'Icon Style', type: 'select', options: ['filled', 'outline'] },
   {
     key: 'infoItems', label: 'Info Rows', type: 'list',
@@ -4396,6 +4415,7 @@ export const ru3ContactFormFields: FieldConfig[] = [
       { key: 'icon', label: 'Icon', type: 'select',
         options: ['location', 'email', 'phone', 'person', 'building'],
         optionLabels: { location: 'Location', email: 'Email', phone: 'Phone', person: 'Person', building: 'Building' } },
+      { key: 'label', label: 'Label Text (Optional)', type: 'text', placeholder: 'e.g. Location:' },
       { key: 'value', label: 'Text', type: 'text', placeholder: 'e.g. yourcompany@gmail.com' },
     ],
   },
@@ -4407,7 +4427,7 @@ export const ru3FormBannerFields: FieldConfig[] = [
 
   { key: '_h_banner', label: 'Banner', type: 'header' },
   { key: 'bannerBgColor', label: 'Banner Background', type: 'color' },
-  { key: 'bannerImage', label: 'Banner Image (URL)', type: 'image' },
+  { key: 'bannerImage', label: 'Banner Image (URL)', type: 'image', focalPoint: true },
   { key: 'bannerImageAspectRatio', label: 'Banner Image Aspect Ratio', type: 'select', options: ['Auto', 'Wide (16:9)', 'Standard (4:3)', 'Square (1:1)', 'Tall (3:4)', 'Cinematic (21:9)'] },
   { key: 'bannerTitle', label: 'Banner Title', type: 'text', placeholder: 'e.g. Contact Us' },
   { key: 'bannerTitleColor', label: 'Banner Title Colour', type: 'color' },
@@ -4473,6 +4493,8 @@ export const ru3FormBannerFields: FieldConfig[] = [
   { key: 'infoPanelTitleWeight', label: 'Info Panel Title Weight', type: 'select', options: ['400', '500', '600', '700', '800'] },
   { key: 'infoPanelTitleSize', label: 'Info Panel Title Size', type: 'number', unit: 'px', step: 1, placeholder: '20' },
   { key: 'infoTextColor', label: 'Info Text Colour', type: 'color' },
+  { key: 'infoLabelColor', label: 'Info Label Colour', type: 'color' },
+  { key: 'infoLabelWeight', label: 'Info Label Weight', type: 'select', options: ['400', '500', '600', '700', '800'] },
   { key: 'infoIconStyle', label: 'Icon Style', type: 'select', options: ['filled', 'outline'] },
   {
     key: 'infoItems', label: 'Info Rows', type: 'list',
@@ -4480,6 +4502,7 @@ export const ru3FormBannerFields: FieldConfig[] = [
       { key: 'icon', label: 'Icon', type: 'select',
         options: ['location', 'email', 'phone', 'person', 'building'],
         optionLabels: { location: 'Location', email: 'Email', phone: 'Phone', person: 'Person', building: 'Building' } },
+      { key: 'label', label: 'Label Text (Optional)', type: 'text', placeholder: 'e.g. Location:' },
       { key: 'value', label: 'Text', type: 'text', placeholder: 'e.g. yourcompany@gmail.com' },
     ],
   },
@@ -4504,9 +4527,18 @@ function buildRu3BannerHtml(data: Ru3BannerData): string {
   const bannerAspect = (data.bannerImageAspectRatio && data.bannerImageAspectRatio !== 'Auto')
     ? (aspectRatioMap[data.bannerImageAspectRatio] ?? '')
     : ''
-  const bannerBg = bannerImg
-    ? `background:url('${bannerImg}') center/cover no-repeat;background-color:${data.bannerBgColor};`
-    : `background:${data.bannerBgColor};`
+
+  // Focal point (0-100, default 50/50 = center) and zoom (default 100 = no
+  // zoom) — set via the ImageFocalPointField control, see useBlockRegistry.ts.
+  const focalX = Number.isFinite(data.bannerImageFocalX) ? data.bannerImageFocalX : 50
+  const focalY = Number.isFinite(data.bannerImageFocalY) ? data.bannerImageFocalY : 50
+  const zoom = Number.isFinite(data.bannerImageZoom) && data.bannerImageZoom > 0 ? data.bannerImageZoom : 100
+  // An <img> (not a CSS background) so zoom can scale from the chosen focal
+  // point via transform — background-size has no equivalent for "zoom in
+  // past cover, centered on a point".
+  const bannerImageHtml = bannerImg
+    ? `<img src="${bannerImg}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:${focalX}% ${focalY}%;transform:scale(${zoom / 100});transform-origin:${focalX}% ${focalY}%;" />`
+    : ''
 
   const breadcrumbHtml = data.showBreadcrumb !== false
     ? `<nav style="max-width:100rem;margin:0 auto;padding:1.25rem 2rem 0;display:flex;align-items:center;gap:0.5rem;font-size:0.875rem;color:${data.breadcrumbColor};">
@@ -4518,9 +4550,12 @@ function buildRu3BannerHtml(data: Ru3BannerData): string {
       </nav>`
     : ''
 
-  return `<div style="${bannerBg}${bannerAspect}min-height:${data.bannerHeight}px;padding:2.5rem 0;display:flex;flex-direction:column;justify-content:flex-end;box-sizing:border-box;">
-    <div style="max-width:90rem;margin:0 auto;padding:0 2rem;display:flex;flex-direction:column;align-items:${bannerItems};text-align:${bannerTextAlign};width:100%;box-sizing:border-box;">
-      <h2 style="font-size:min(2.75rem,9vw);font-weight:800;color:${data.bannerTitleColor};margin:0;line-height:1.1;${fontCss(data.bannerTitleFont, data.fontFamily)}">${data.bannerTitle}</h2>
+  return `<div style="position:relative;overflow:hidden;background:${data.bannerBgColor};${bannerAspect}min-height:${data.bannerHeight}px;box-sizing:border-box;">
+    ${bannerImageHtml}
+    <div style="position:absolute;inset:0;padding:2.5rem 0;display:flex;flex-direction:column;justify-content:flex-end;box-sizing:border-box;">
+      <div style="max-width:90rem;margin:0 auto;padding:0 2rem;display:flex;flex-direction:column;align-items:${bannerItems};text-align:${bannerTextAlign};width:100%;box-sizing:border-box;">
+        <h2 style="font-size:min(2.75rem,9vw);font-weight:800;color:${data.bannerTitleColor};margin:0;line-height:1.1;${fontCss(data.bannerTitleFont, data.fontFamily)}">${data.bannerTitle}</h2>
+      </div>
     </div>
   </div>
   ${breadcrumbHtml}`
@@ -4604,9 +4639,15 @@ function buildRu3ContactFormHtml(data: Ru3ContactFormData): { html: string; reso
     const valueHtml = item.icon === 'email'
       ? `<a href="mailto:${item.value}" style="color:inherit;text-decoration:none;">${item.value}</a>`
       : item.value
-    return `<div style="display:flex;align-items:flex-start;gap:0.75rem;">
-      <span style="flex:none;display:inline-flex;margin-top:0.125rem;">${icon}</span>
-      <span>${valueHtml}</span>
+    const labelHtml = item.label
+      ? `<span style="color:${data.infoLabelColor ?? data.infoTextColor};font-weight:${data.infoLabelWeight ?? '500'};">${item.label}</span>`
+      : ''
+    return `<div style="display:flex;flex-direction:column;gap:0.25rem;">
+      ${labelHtml}
+      <div style="display:flex;align-items:flex-start;gap:0.75rem;">
+        <span style="flex:none;display:inline-flex;margin-top:0.125rem;">${icon}</span>
+        <span>${valueHtml}</span>
+      </div>
     </div>`
   }).join('')
 
@@ -7140,7 +7181,18 @@ function bannerRatioPercent(ratio: string): number {
 export function renderBanner(data: BannerData): string {
   const alignItems = data.textAlign === 'left' ? 'flex-start' : data.textAlign === 'right' ? 'flex-end' : 'center'
   const ratioPercent = bannerRatioPercent(data.aspectRatio)
-  const boxHeight = data.extraHeight ? `calc(${ratioPercent}% + ${data.extraHeight}cm)` : `${ratioPercent}%`
+
+  // A wide banner ratio (e.g. 3.49/1) left as-is would render as a thin strip
+  // on a narrow screen, so the box grows taller, relative to its own width,
+  // the narrower the viewport gets. Interpolated continuously with clamp()/
+  // calc() instead of a fixed breakpoint, it scales smoothly for any screen
+  // width rather than snapping at one cutoff.
+  const mobileRatioPercent = Math.min(ratioPercent * 1.5, 150)
+  const ratioDelta = mobileRatioPercent - ratioPercent
+  const fluidRatio = ratioDelta > 0
+    ? `clamp(${ratioPercent}%, calc(${ratioPercent}% + ${(ratioDelta / 70).toFixed(4)} * (90rem - 100vw)), ${mobileRatioPercent}%)`
+    : `${ratioPercent}%`
+  const boxHeight = data.extraHeight ? `calc(${fluidRatio} + ${data.extraHeight}cm)` : fluidRatio
 
   const sectionStyle = [
     fontCss(undefined, data.fontFamily),
@@ -7153,20 +7205,17 @@ export function renderBanner(data: BannerData): string {
   const overlayDiv = `<div style="position:absolute;inset:0;background:${data.overlayColor};opacity:${(data.overlayOpacity / 100).toFixed(2)};pointer-events:none"></div>`
 
   const ctaBtn = data.ctaText
-    ? `<a href="${data.ctaUrl}" style="display:inline-block;position:relative;top:${data.ctaOffsetY ?? 0}px;background:${data.ctaBgColor};color:${data.ctaTextColor};padding:0.625rem 1.5rem;border-radius:0.375rem;text-decoration:none;font-weight:600;margin-top:1rem;${fontCss(data.ctaFont, data.fontFamily)}">${data.ctaText}</a>`
+    ? `<a href="${data.ctaUrl}" style="display:inline-block;position:relative;top:${data.ctaOffsetY ?? 0}px;background:${data.ctaBgColor};color:${data.ctaTextColor};padding:clamp(0.4rem, 0.4rem + 0.4vw, 0.625rem) clamp(0.875rem, 0.8rem + 1.2vw, 1.5rem);border-radius:0.375rem;text-decoration:none;font-weight:600;font-size:clamp(0.8125rem, 0.75rem + 0.3vw, 1rem);margin-top:1rem;${fontCss(data.ctaFont, data.fontFamily)}">${data.ctaText}</a>`
     : ''
 
   const hasText = data.headline || data.subheadline || data.ctaText
   const textLayer = hasText
-    ? `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:${alignItems};justify-content:center;padding:2rem;text-align:${data.textAlign};color:${data.textColor}">
-      ${data.headline ? `<h2 data-field-key="headline" style="font-size:2.25rem;font-weight:${data.headlineFontWeight || '700'};margin:0;line-height:1.2;${fontCss(data.headlineFont, data.fontFamily)}">${data.headline}</h2>` : ''}
-      ${data.subheadline ? `<p data-field-key="subheadline" style="font-size:1.125rem;font-weight:${data.subheadlineFontWeight || '400'};color:${data.subheadlineColor || data.textColor};margin:0.5rem 0 0;${fontCss(data.subheadlineFont, data.fontFamily)}">${data.subheadline}</p>` : ''}
+    ? `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:${alignItems};justify-content:center;padding:clamp(1rem, 1rem + 2vw, 2rem);text-align:${data.textAlign};color:${data.textColor}">
+      ${data.headline ? `<h2 data-field-key="headline" style="font-size:clamp(1.25rem, 1rem + 2.2vw, 2.25rem);font-weight:${data.headlineFontWeight || '700'};margin:0;line-height:1.2;${fontCss(data.headlineFont, data.fontFamily)}">${data.headline}</h2>` : ''}
+      ${data.subheadline ? `<p data-field-key="subheadline" style="font-size:clamp(0.875rem, 0.8rem + 0.7vw, 1.125rem);font-weight:${data.subheadlineFontWeight || '400'};color:${data.subheadlineColor || data.textColor};margin:0.5rem 0 0;${fontCss(data.subheadlineFont, data.fontFamily)}">${data.subheadline}</p>` : ''}
       ${ctaBtn}
     </div>`
     : ''
-
-  const mobileRatioPercent = Math.min(ratioPercent * 1.5, 150)
-  const mobileBoxHeight = data.extraHeight ? `calc(${mobileRatioPercent}% + ${data.extraHeight}cm)` : `${mobileRatioPercent}%`
 
   const imgSrc = productImageSrc(data.imageUrl)
   const inner = `<div data-hero-box="true" style="position:relative;width:100%;height:0;padding-bottom:${boxHeight};overflow:hidden;">
@@ -7176,11 +7225,6 @@ export function renderBanner(data: BannerData): string {
   </div>`
 
   return `<section data-component-title="Ru1-Banner" data-component-props="${encodeURIComponent(JSON.stringify(data))}">
-<style>
-  @media (max-width: 640px) {
-    [data-hero-box] { padding-bottom: ${mobileBoxHeight} !important; }
-  }
-</style>
 <div style="${sectionStyle}">
   ${data.linkUrl ? `<a href="${escapeAttr(data.linkUrl)}" style="display:block">${inner}</a>` : inner}
 </div>
@@ -8008,6 +8052,12 @@ export interface Ru2FaqBannerData {
   bannerBgColor: string
   bannerImage: string
   bannerImageAspectRatio: string
+  // Focal point (0-100, default 50/50 = center) and zoom (100-300, default
+  // 100 = no zoom) for bannerImage — set via the ImageFocalPointField
+  // control in the sidebar (field.focalPoint, see useBlockRegistry.ts).
+  bannerImageFocalX: number
+  bannerImageFocalY: number
+  bannerImageZoom: number
   bannerTitle: string
   bannerTitleColor: string
   bannerTitleAlign: string
@@ -8038,6 +8088,9 @@ export const ru2FaqBannerDefaults: Ru2FaqBannerData = {
   bannerBgColor: '#0f1b2d',
   bannerImage: '',
   bannerImageAspectRatio: 'Auto',
+  bannerImageFocalX: 50,
+  bannerImageFocalY: 50,
+  bannerImageZoom: 100,
   bannerTitle: 'Frequently Asked Questions',
   bannerTitleColor: '#ffffff',
   bannerTitleAlign: 'left',
@@ -8076,7 +8129,7 @@ export const ru2FaqBannerFields: FieldConfig[] = [
 
   { key: '_h_banner', label: 'Banner', type: 'header' },
   { key: 'bannerBgColor',    label: 'Banner Background', type: 'color' },
-  { key: 'bannerImage',      label: 'Banner Image (URL)', type: 'image' },
+  { key: 'bannerImage',      label: 'Banner Image (URL)', type: 'image', focalPoint: true },
   { key: 'bannerTitle',      label: 'Banner Title',      type: 'text', placeholder: 'e.g. Frequently Asked Questions' },
   { key: 'bannerTitleColor', label: 'Banner Title Colour', type: 'color' },
   { key: 'bannerTitleAlign', label: 'Banner Title Alignment', type: 'select', options: ['left', 'center', 'right'] },
@@ -8136,9 +8189,18 @@ export function renderRu2FaqBanner(data: Ru2FaqBannerData): string {
   const bannerAspect = (data.bannerImageAspectRatio && data.bannerImageAspectRatio !== 'Auto')
     ? (aspectRatioMap[data.bannerImageAspectRatio] ?? '')
     : ''
-  const bannerBg = bannerImg
-    ? `background:url('${bannerImg}') center/cover no-repeat;background-color:${data.bannerBgColor};`
-    : `background:${data.bannerBgColor};`
+
+  // Focal point (0-100, default 50/50 = center) and zoom (default 100 = no
+  // zoom) — set via the ImageFocalPointField control, see useBlockRegistry.ts.
+  const focalX = Number.isFinite(data.bannerImageFocalX) ? data.bannerImageFocalX : 50
+  const focalY = Number.isFinite(data.bannerImageFocalY) ? data.bannerImageFocalY : 50
+  const zoom = Number.isFinite(data.bannerImageZoom) && data.bannerImageZoom > 0 ? data.bannerImageZoom : 100
+  // An <img> (not a CSS background) so zoom can scale from the chosen focal
+  // point via transform — background-size has no equivalent for "zoom in
+  // past cover, centered on a point".
+  const bannerImageHtml = bannerImg
+    ? `<img src="${bannerImg}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:${focalX}% ${focalY}%;transform:scale(${zoom / 100});transform-origin:${focalX}% ${focalY}%;" />`
+    : ''
 
   const breadcrumbHtml = data.showBreadcrumb !== false
     ? `<nav style="max-width:80rem;margin:0 auto;padding:1.25rem ${data.contentPaddingX}px 0;display:flex;align-items:center;gap:0.5rem;font-size:0.875rem;color:${data.breadcrumbColor};">
@@ -8178,9 +8240,12 @@ export function renderRu2FaqBanner(data: Ru2FaqBannerData): string {
 
   return `<section data-component-title="Ru2-FAQ+Banner" data-component-props="${encodeURIComponent(JSON.stringify(data))}" style="background:${data.sectionBgColor};${fontCss(undefined, data.fontFamily)}">
   ${faqStyle}
-  <div style="${bannerBg}${bannerAspect}min-height:${data.bannerHeight}px;padding:2.5rem 0;display:flex;flex-direction:column;justify-content:flex-end;box-sizing:border-box;">
-    <div style="max-width:80rem;margin:0 auto;padding:0 2rem;display:flex;flex-direction:column;align-items:${bannerItems};text-align:${bannerTextAlign};width:100%;box-sizing:border-box;">
-      <h1 style="font-size:min(2.75rem,9vw);font-weight:800;color:${data.bannerTitleColor};margin:0;line-height:1.1;${fontCss(data.bannerTitleFont, data.fontFamily)}">${data.bannerTitle}</h1>
+  <div style="position:relative;overflow:hidden;background:${data.bannerBgColor};${bannerAspect}min-height:${data.bannerHeight}px;box-sizing:border-box;">
+    ${bannerImageHtml}
+    <div style="position:absolute;inset:0;padding:2.5rem 0;display:flex;flex-direction:column;justify-content:flex-end;box-sizing:border-box;">
+      <div style="max-width:80rem;margin:0 auto;padding:0 2rem;display:flex;flex-direction:column;align-items:${bannerItems};text-align:${bannerTextAlign};width:100%;box-sizing:border-box;">
+        <h1 style="font-size:min(2.75rem,9vw);font-weight:800;color:${data.bannerTitleColor};margin:0;line-height:1.1;${fontCss(data.bannerTitleFont, data.fontFamily)}">${data.bannerTitle}</h1>
+      </div>
     </div>
   </div>
   ${breadcrumbHtml}
@@ -8223,6 +8288,12 @@ export interface Ru3FaqData {
   bannerBgColor: string
   bannerImage: string
   bannerImageAspectRatio: string
+  // Focal point (0-100, default 50/50 = center) and zoom (100-300, default
+  // 100 = no zoom) for bannerImage — set via the ImageFocalPointField
+  // control in the sidebar (field.focalPoint, see useBlockRegistry.ts).
+  bannerImageFocalX: number
+  bannerImageFocalY: number
+  bannerImageZoom: number
   bannerHeight: number
   bannerTitleAlign: string
   bannerTitle: string
@@ -8259,6 +8330,9 @@ export const ru3FaqDefaults: Ru3FaqData = {
   bannerBgColor: '#0f1b2d',
   bannerImage: '',
   bannerImageAspectRatio: 'Auto',
+  bannerImageFocalX: 50,
+  bannerImageFocalY: 50,
+  bannerImageZoom: 100,
   bannerHeight: 160,
   bannerTitleAlign: 'left',
   bannerTitle: 'Frequently Asked Questions',
@@ -8318,7 +8392,7 @@ export const ru3FaqFields: FieldConfig[] = [
   { key: '_h_banner', label: 'Banner', type: 'header' },
   { key: 'showBanner', label: 'Show Banner', type: 'toggle', default: true },
   { key: 'bannerBgColor', label: 'Banner Background', type: 'color' },
-  { key: 'bannerImage', label: 'Banner Image (URL)', type: 'image' },
+  { key: 'bannerImage', label: 'Banner Image (URL)', type: 'image', focalPoint: true },
   { key: 'bannerImageAspectRatio', label: 'Banner Image Aspect Ratio', type: 'select', options: ['Auto', 'Wide (16:9)', 'Standard (4:3)', 'Square (1:1)', 'Tall (3:4)', 'Cinematic (21:9)'] },
   { key: 'bannerHeight', label: 'Banner Height', type: 'number', unit: 'px', step: 10, placeholder: '160' },
   { key: 'bannerTitleAlign', label: 'Banner Alignment', type: 'select', options: ['left', 'center', 'right'] },
@@ -8404,13 +8478,23 @@ export function renderRu3Faq(data: Ru3FaqData): string {
         const bannerAspect = (data.bannerImageAspectRatio && data.bannerImageAspectRatio !== 'Auto')
           ? (aspectRatioMap[data.bannerImageAspectRatio] ?? '')
           : ''
-        const bannerBg = bannerImg
-          ? `background:url('${bannerImg}') center/cover no-repeat;background-color:${data.bannerBgColor};`
-          : `background:${data.bannerBgColor};`
 
-        return `<div style="${bannerBg}${bannerAspect}min-height:${data.bannerHeight}px;padding:min(2.5rem,6vw) 0;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;">
-    <div style="max-width:80rem;margin:0 auto;padding:0 min(2rem,6vw);display:flex;flex-direction:column;gap:0.75rem;align-items:${items};text-align:${textAlign};width:100%;box-sizing:border-box;">
-      <h1 style="font-size:min(2.5rem,8vw);font-weight:800;color:${data.bannerTitleColor};margin:0;line-height:1.15;${fontCss(data.bannerTitleFont, data.fontFamily)}">${data.bannerTitle}</h1>
+        // Focal point (0-100, default 50/50 = center) and zoom (default 100 =
+        // no zoom) — set via the ImageFocalPointField control, see
+        // useBlockRegistry.ts.
+        const focalX = Number.isFinite(data.bannerImageFocalX) ? data.bannerImageFocalX : 50
+        const focalY = Number.isFinite(data.bannerImageFocalY) ? data.bannerImageFocalY : 50
+        const zoom = Number.isFinite(data.bannerImageZoom) && data.bannerImageZoom > 0 ? data.bannerImageZoom : 100
+        const bannerImageHtml = bannerImg
+          ? `<img src="${bannerImg}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:${focalX}% ${focalY}%;transform:scale(${zoom / 100});transform-origin:${focalX}% ${focalY}%;" />`
+          : ''
+
+        return `<div style="position:relative;overflow:hidden;background:${data.bannerBgColor};${bannerAspect}min-height:${data.bannerHeight}px;box-sizing:border-box;">
+    ${bannerImageHtml}
+    <div style="position:absolute;inset:0;padding:min(2.5rem,6vw) 0;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;">
+      <div style="max-width:80rem;margin:0 auto;padding:0 min(2rem,6vw);display:flex;flex-direction:column;gap:0.75rem;align-items:${items};text-align:${textAlign};width:100%;box-sizing:border-box;">
+        <h1 style="font-size:min(2.5rem,8vw);font-weight:800;color:${data.bannerTitleColor};margin:0;line-height:1.15;${fontCss(data.bannerTitleFont, data.fontFamily)}">${data.bannerTitle}</h1>
+      </div>
     </div>
   </div>`
       })()

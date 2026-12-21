@@ -23,6 +23,11 @@ export interface FieldConfig {
   unit?: string
   step?: number
   noAspectRatio?: boolean
+  // For type: 'image' only — adds a drag-to-reposition + zoom control
+  // (ImageFocalPointField.client.vue) below the upload row, stored as
+  // `${key}FocalX`/`${key}FocalY` (0-100, default 50 = center) and
+  // `${key}Zoom` (100-300, default 100 = no zoom).
+  focalPoint?: boolean
   visibleIf?: (data: Record<string, any>) => boolean
   // For type: 'toggle' — the switch's on/off state when the field has never
   // been set. Defaults to true (matches existing fields like `visible`,

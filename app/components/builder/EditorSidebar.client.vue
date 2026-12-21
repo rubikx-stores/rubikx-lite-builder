@@ -11,6 +11,7 @@ import { hydrateComponents } from '~/plugins/rubikx-hydration.client'
 import { buildCategoryTree } from '~/composables/categories/buildCategoryTree'
 import type { FlatCategory, CategoryNode } from '~/composables/categories/buildCategoryTree'
 import CategoryPickerField from './CategoryPickerField.client.vue'
+import ImageFocalPointField from './ImageFocalPointField.client.vue'
 import { fetchLogoGroupsCached } from '~/composables/logoGroups/fetchLogoGroupsCached'
 import { fontCss } from '~/composables/editor/fontFields'
 
@@ -1182,6 +1183,14 @@ onUnmounted(() => {
                   <option v-for="opt in ['Auto', 'Wide (16:9)', 'Standard (4:3)', 'Square (1:1)', 'Tall (3:4)', 'Cinematic (21:9)']" :key="opt" :value="opt">{{ opt }}</option>
                 </select>
               </div>
+              <ImageFocalPointField v-if="field.focalPoint"
+                :image-url="blockData[field.key]"
+                :focal-x="(blockData[field.key + 'FocalX'] as number) ?? 50"
+                :focal-y="(blockData[field.key + 'FocalY'] as number) ?? 50"
+                :zoom="(blockData[field.key + 'Zoom'] as number) ?? 100"
+                @update:focal-x="updateBlockField(field.key + 'FocalX', $event)"
+                @update:focal-y="updateBlockField(field.key + 'FocalY', $event)"
+                @update:zoom="updateBlockField(field.key + 'Zoom', $event)" />
               <p v-if="uploadError[field.key]" class="text-sm text-red-500">{{ uploadError[field.key] }}</p>
             </div>
 
