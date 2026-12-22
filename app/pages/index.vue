@@ -34,7 +34,10 @@ interface Page {
 const { data: websites } = await useFetch<Website[]>('/api/websites')
 const { user } = useAuth()
 
-const selectedWebsiteId = useState<number | null>('selectedCompanyId', () => null)
+const selectedWebsiteId = useState<number | null>(
+  'selectedCompanyId',
+  () => null
+)
 const pages = ref<Page[]>([])
 const loadingPages = ref(false)
 const selectedVersions = ref<Record<string, number>>({})
@@ -88,18 +91,20 @@ async function fetchPages() {
   if (!selectedWebsiteId.value) return
   loadingPages.value = true
   try {
-    pages.value = await $fetch<Page[]>('/api/pages', { query: { companyId: selectedWebsiteId.value } })
+    pages.value = await $fetch<Page[]>('/api/pages', {
+      query: { companyId: selectedWebsiteId.value },
+    })
     pages.value.forEach((p) => {
       selectedVersions.value[p.id] = p.versions[0]?.version ?? 1
     })
 
-    const configPage = pages.value.find(p => p.id === 'global-config')
+    const configPage = pages.value.find((p) => p.id === 'global-config')
     if (configPage && configPage.versions[0]?.value) {
       siteConfig.loadFromJson(configPage.versions[0].value)
     } else {
       siteConfig.reset()
     }
-    const themePage = pages.value.find(p => p.id === 'global-theme')
+    const themePage = pages.value.find((p) => p.id === 'global-theme')
     if (themePage && themePage.versions[0]?.value) {
       useThemeColors().seedFromThemeJson(themePage.versions[0].value)
     } else {
@@ -119,11 +124,17 @@ function selectedVersionData(page: Page) {
 // A published version is never shown or selectable in the delete modal at
 // all — it can only be removed after being unpublished first (which turns
 // it into a normal draft). This is everything the modal is allowed to see.
-const deletableVersions = computed(() => pageToDelete.value?.versions.filter((v) => v.status !== 'published') ?? [])
+const deletableVersions = computed(
+  () =>
+    pageToDelete.value?.versions.filter((v) => v.status !== 'published') ?? []
+)
 
 // True once every *deletable* (i.e. non-published) version is checked.
 const allDeleteVersionsSelected = computed(() => {
-  return deletableVersions.value.length > 0 && selectedDeleteVersions.value.length === deletableVersions.value.length
+  return (
+    deletableVersions.value.length > 0 &&
+    selectedDeleteVersions.value.length === deletableVersions.value.length
+  )
 })
 
 // Only true when that also means nothing survives for this page at all —
@@ -134,12 +145,16 @@ const allDeleteVersionsSelected = computed(() => {
 const isFullPageRemoval = computed(() => {
   const page = pageToDelete.value
   if (!page) return false
-  return allDeleteVersionsSelected.value && deletableVersions.value.length === page.versions.length
+  return (
+    allDeleteVersionsSelected.value &&
+    deletableVersions.value.length === page.versions.length
+  )
 })
 
 const deleteConfirmDisabled = computed(() => {
   if (!selectedDeleteVersions.value.length || deleteInFlight.value) return true
-  if (isFullPageRemoval.value) return deleteConfirmText.value.trim() !== pageToDelete.value?.name
+  if (isFullPageRemoval.value)
+    return deleteConfirmText.value.trim() !== pageToDelete.value?.name
   return false
 })
 
@@ -147,13 +162,17 @@ const deleteConfirmDisabled = computed(() => {
 // attribute — it has to be poked at the DOM node directly.
 watchEffect(() => {
   if (selectAllCheckboxRef.value) {
-    selectAllCheckboxRef.value.indeterminate = selectedDeleteVersions.value.length > 0 && !allDeleteVersionsSelected.value
+    selectAllCheckboxRef.value.indeterminate =
+      selectedDeleteVersions.value.length > 0 &&
+      !allDeleteVersionsSelected.value
   }
 })
 
 function toggleSelectAllDeleteVersions() {
   if (!pageToDelete.value) return
-  selectedDeleteVersions.value = allDeleteVersionsSelected.value ? [] : deletableVersions.value.map((v) => v.version)
+  selectedDeleteVersions.value = allDeleteVersionsSelected.value
+    ? []
+    : deletableVersions.value.map((v) => v.version)
 }
 
 function toggleDeleteVersion(version: number) {
@@ -190,13 +209,26 @@ function bannersWorthWriting(value: string): string | null {
 // Only one version of a given CMS key should ever be `published` at a time — once a new
 // version goes live, any other version previously marked published gets demoted back to
 // draft (same value/version, just the state flips) so the page list and Odoo agree.
-function demotePayloads(key: string, keepVersion: number, versions: PageVersion[], commonFields: Record<string, any>) {
+function demotePayloads(
+  key: string,
+  keepVersion: number,
+  versions: PageVersion[],
+  commonFields: Record<string, any>
+) {
   return versions
     .filter((v) => v.version !== keepVersion && v.status === 'published')
-    .map((v) => $fetch('/api/proxy/odoo/cms', {
-      method: 'POST',
-      body: { ...commonFields, key, value: v.value, version: v.version, state: 'draft' },
-    }))
+    .map((v) =>
+      $fetch('/api/proxy/odoo/cms', {
+        method: 'POST',
+        body: {
+          ...commonFields,
+          key,
+          value: v.value,
+          version: v.version,
+          state: 'draft',
+        },
+      })
+    )
 }
 
 async function publishPage(page: Page) {
@@ -206,9 +238,10 @@ async function publishPage(page: Page) {
   // shop-footer — those are the two keys the live /shop route reads. Shop-theme
   // blocks reused on any other page (e.g. a shop preview section on Home) are
   // just normal page content and publish as-is, unsplit.
-  const { mainHtml, shopHeaderHtml, shopFooterHtml } = page.id === 'shop'
-    ? splitShopSectionsForPublish(vData.value)
-    : { mainHtml: vData.value, shopHeaderHtml: '', shopFooterHtml: '' }
+  const { mainHtml, shopHeaderHtml, shopFooterHtml } =
+    page.id === 'shop'
+      ? splitShopSectionsForPublish(vData.value)
+      : { mainHtml: vData.value, shopHeaderHtml: '', shopFooterHtml: '' }
 
   const commonFields = {
     version: vData.version,
@@ -231,84 +264,144 @@ async function publishPage(page: Page) {
   if (GLOBAL_OWNER_PAGES.includes(page.id)) {
     for (const key of ['global-header', 'global-footer']) {
       const latest = pages.value.find((p) => p.id === key)?.versions[0]
-      if (latest) globalPromotions.push({ key, value: latest.value, version: latest.version })
+      if (latest)
+        globalPromotions.push({
+          key,
+          value: latest.value,
+          version: latest.version,
+        })
     }
   }
 
   console.log('====================================================')
   console.log(`[PUBLISH PAGE] Publishing page "${page.id}":`, publishPayload)
-  if (shopHeaderHtml) console.log('[PUBLISH PAGE] Also publishing "shop-header":', shopHeaderHtml)
-  if (shopFooterHtml) console.log('[PUBLISH PAGE] Also publishing "shop-footer":', shopFooterHtml)
-  globalPromotions.forEach((g) => console.log(`[PUBLISH PAGE] Also promoting "${g.key}" (v${g.version}) to published`))
+  if (shopHeaderHtml)
+    console.log('[PUBLISH PAGE] Also publishing "shop-header":', shopHeaderHtml)
+  if (shopFooterHtml)
+    console.log('[PUBLISH PAGE] Also publishing "shop-footer":', shopFooterHtml)
+  globalPromotions.forEach((g) =>
+    console.log(
+      `[PUBLISH PAGE] Also promoting "${g.key}" (v${g.version}) to published`
+    )
+  )
   console.log('====================================================')
   // Every key that gets a version published here also needs its other
   // previously-published versions demoted back to draft, so exactly one
   // version of each key is ever live at a time.
-  const publishTargets: { key: string; keepVersion: number }[] = [{ key: page.id, keepVersion: vData.version }]
-  if (shopHeaderHtml) publishTargets.push({ key: 'shop-header', keepVersion: vData.version })
-  if (shopFooterHtml) publishTargets.push({ key: 'shop-footer', keepVersion: vData.version })
-  for (const g of globalPromotions) publishTargets.push({ key: g.key, keepVersion: g.version })
+  const publishTargets: { key: string; keepVersion: number }[] = [
+    { key: page.id, keepVersion: vData.version },
+  ]
+  if (shopHeaderHtml)
+    publishTargets.push({ key: 'shop-header', keepVersion: vData.version })
+  if (shopFooterHtml)
+    publishTargets.push({ key: 'shop-footer', keepVersion: vData.version })
+  for (const g of globalPromotions)
+    publishTargets.push({ key: g.key, keepVersion: g.version })
 
   // Per-category banners (Ru10 card descriptions) — written ONLY by the home
   // page, as one site-wide record at the home page's version. Once a site has
   // a banner row, every home publish rewrites it (even as "{}") so removing a
   // description or the block clears the live banner. Mirrored in
   // unpublishPage() and the delete cascade.
-  const categoryBannersValue = page.id === CATEGORY_BANNERS_OWNER_PAGE
-    ? bannersWorthWriting(buildCategoryBannersValue(vData.value))
-    : null
-  if (categoryBannersValue !== null) publishTargets.push({ key: CATEGORY_BANNERS_KEY, keepVersion: vData.version })
+  const categoryBannersValue =
+    page.id === CATEGORY_BANNERS_OWNER_PAGE
+      ? bannersWorthWriting(buildCategoryBannersValue(vData.value))
+      : null
+  if (categoryBannersValue !== null)
+    publishTargets.push({
+      key: CATEGORY_BANNERS_KEY,
+      keepVersion: vData.version,
+    })
 
   try {
-    const posts = [$fetch('/api/proxy/odoo/cms', { method: 'POST', body: publishPayload })]
+    const posts = [
+      $fetch('/api/proxy/odoo/cms', { method: 'POST', body: publishPayload }),
+    ]
     if (categoryBannersValue !== null) {
-      posts.push($fetch('/api/proxy/odoo/cms', {
-        method: 'POST',
-        body: { ...commonFields, key: CATEGORY_BANNERS_KEY, value: categoryBannersValue },
-      }))
+      posts.push(
+        $fetch('/api/proxy/odoo/cms', {
+          method: 'POST',
+          body: {
+            ...commonFields,
+            key: CATEGORY_BANNERS_KEY,
+            value: categoryBannersValue,
+          },
+        })
+      )
     }
     if (shopHeaderHtml) {
-      posts.push($fetch('/api/proxy/odoo/cms', {
-        method: 'POST',
-        body: { ...commonFields, key: 'shop-header', value: shopHeaderHtml },
-      }))
+      posts.push(
+        $fetch('/api/proxy/odoo/cms', {
+          method: 'POST',
+          body: { ...commonFields, key: 'shop-header', value: shopHeaderHtml },
+        })
+      )
     }
     if (shopFooterHtml) {
-      posts.push($fetch('/api/proxy/odoo/cms', {
-        method: 'POST',
-        body: { ...commonFields, key: 'shop-footer', value: shopFooterHtml },
-      }))
+      posts.push(
+        $fetch('/api/proxy/odoo/cms', {
+          method: 'POST',
+          body: { ...commonFields, key: 'shop-footer', value: shopFooterHtml },
+        })
+      )
     }
     for (const g of globalPromotions) {
-      posts.push($fetch('/api/proxy/odoo/cms', {
-        method: 'POST',
-        body: { ...commonFields, key: g.key, value: g.value, version: g.version },
-      }))
+      posts.push(
+        $fetch('/api/proxy/odoo/cms', {
+          method: 'POST',
+          body: {
+            ...commonFields,
+            key: g.key,
+            value: g.value,
+            version: g.version,
+          },
+        })
+      )
     }
     for (const t of publishTargets) {
       const versions = pages.value.find((p) => p.id === t.key)?.versions ?? []
-      posts.push(...demotePayloads(t.key, t.keepVersion, versions, commonFields))
+      posts.push(
+        ...demotePayloads(t.key, t.keepVersion, versions, commonFields)
+      )
     }
     const res = await Promise.all(posts)
     console.log('[PUBLISH] response:', res)
     // The banner row may be brand new this session (never in the list loaded at
     // page open) — register it so later actions in this session can see it.
     if (categoryBannersValue !== null) {
-      const row = { version: vData.version, updatedAt: commonFields.updatedOn, updatedBy: commonFields.updatedBy, status: 'published' as const, value: categoryBannersValue }
+      const row = {
+        version: vData.version,
+        updatedAt: commonFields.updatedOn,
+        updatedBy: commonFields.updatedBy,
+        status: 'published' as const,
+        value: categoryBannersValue,
+      }
       const existing = pages.value.find((p) => p.id === CATEGORY_BANNERS_KEY)
       if (existing) {
-        const i = existing.versions.findIndex((v) => v.version === vData.version)
+        const i = existing.versions.findIndex(
+          (v) => v.version === vData.version
+        )
         if (i >= 0) existing.versions[i] = { ...existing.versions[i], ...row }
         else existing.versions.unshift(row)
       } else {
-        pages.value.push({ id: CATEGORY_BANNERS_KEY, name: CATEGORY_BANNERS_KEY, slug: `/${CATEGORY_BANNERS_KEY}`, status: 'published', updatedAt: row.updatedAt, updatedBy: row.updatedBy, versions: [row] } as any)
+        pages.value.push({
+          id: CATEGORY_BANNERS_KEY,
+          name: CATEGORY_BANNERS_KEY,
+          slug: `/${CATEGORY_BANNERS_KEY}`,
+          status: 'published',
+          updatedAt: row.updatedAt,
+          updatedBy: row.updatedBy,
+          versions: [row],
+        } as any)
       }
     }
     for (const t of publishTargets) {
       const tTarget = pages.value.find((p) => p.id === t.key)
       if (!tTarget) continue
       tTarget.status = 'published'
-      tTarget.versions.forEach((v) => { v.status = v.version === t.keepVersion ? 'published' : 'draft' })
+      tTarget.versions.forEach((v) => {
+        v.status = v.version === t.keepVersion ? 'published' : 'draft'
+      })
     }
   } finally {
     publishing.value[page.id] = false
@@ -333,9 +426,21 @@ async function unpublishPage(page: Page) {
     { key: page.id, version: vData.version, value: vData.value },
   ]
   if (page.id === 'shop') {
-    const { shopHeaderHtml, shopFooterHtml } = splitShopSectionsForPublish(vData.value)
-    if (shopHeaderHtml) targets.push({ key: 'shop-header', version: vData.version, value: shopHeaderHtml })
-    if (shopFooterHtml) targets.push({ key: 'shop-footer', version: vData.version, value: shopFooterHtml })
+    const { shopHeaderHtml, shopFooterHtml } = splitShopSectionsForPublish(
+      vData.value
+    )
+    if (shopHeaderHtml)
+      targets.push({
+        key: 'shop-header',
+        version: vData.version,
+        value: shopHeaderHtml,
+      })
+    if (shopFooterHtml)
+      targets.push({
+        key: 'shop-footer',
+        version: vData.version,
+        value: shopFooterHtml,
+      })
   }
   // Always demote the banner entry at the home version being unpublished
   // (publishPage() wrote it at that same version). Deliberately NOT looked up
@@ -346,23 +451,45 @@ async function unpublishPage(page: Page) {
   if (page.id === CATEGORY_BANNERS_OWNER_PAGE) {
     // Same skip rule as publishPage(): no banner row + nothing in the home HTML
     // means the feature was never used here, so there's nothing to demote.
-    const bannersValue = bannersWorthWriting(buildCategoryBannersValue(vData.value))
-    if (bannersValue !== null) targets.push({ key: CATEGORY_BANNERS_KEY, version: vData.version, value: bannersValue })
+    const bannersValue = bannersWorthWriting(
+      buildCategoryBannersValue(vData.value)
+    )
+    if (bannersValue !== null)
+      targets.push({
+        key: CATEGORY_BANNERS_KEY,
+        version: vData.version,
+        value: bannersValue,
+      })
   }
   if (GLOBAL_OWNER_PAGES.includes(page.id)) {
     for (const key of ['global-header', 'global-footer']) {
-      const gPublished = pages.value.find((p) => p.id === key)?.versions.find((v) => v.status === 'published')
-      if (gPublished) targets.push({ key, version: gPublished.version, value: gPublished.value })
+      const gPublished = pages.value
+        .find((p) => p.id === key)
+        ?.versions.find((v) => v.status === 'published')
+      if (gPublished)
+        targets.push({
+          key,
+          version: gPublished.version,
+          value: gPublished.value,
+        })
     }
   }
 
   try {
-    await Promise.all(targets.map((t) =>
-      $fetch('/api/proxy/odoo/cms', {
-        method: 'POST',
-        body: { ...commonFields, key: t.key, value: t.value, version: t.version, state: 'draft' },
-      })
-    ))
+    await Promise.all(
+      targets.map((t) =>
+        $fetch('/api/proxy/odoo/cms', {
+          method: 'POST',
+          body: {
+            ...commonFields,
+            key: t.key,
+            value: t.value,
+            version: t.version,
+            state: 'draft',
+          },
+        })
+      )
+    )
     for (const t of targets) {
       const tTarget = pages.value.find((p) => p.id === t.key)
       if (!tTarget) continue
@@ -384,8 +511,10 @@ function confirmDeletePage(page: Page) {
   // own dropdown — least destructive starting point. "Select all" or
   // individual checkboxes in the modal below let the admin widen or
   // narrow that before confirming.
-  const defaultVersion = selectedVersions.value[page.id] ?? page.versions[0]?.version
-  selectedDeleteVersions.value = defaultVersion !== undefined ? [defaultVersion] : []
+  const defaultVersion =
+    selectedVersions.value[page.id] ?? page.versions[0]?.version
+  selectedDeleteVersions.value =
+    defaultVersion !== undefined ? [defaultVersion] : []
   showDeleteModal.value = true
 }
 
@@ -404,13 +533,18 @@ async function deletePage() {
     // method union. Pinning R to plain `string` opts out of that inference
     // (the runtime route match is unaffected — Nitro resolves it at request
     // time regardless of what TS inferred here).
-    await $fetch<{ deleted: number; ids: number[] }, string>(`/api/pages/${page.id}`, {
-      method: 'DELETE',
-      query: {
-        companyId: selectedWebsiteId.value,
-        ...(isAll ? {} : { versions: selectedDeleteVersions.value.join(',') }),
-      },
-    })
+    await $fetch<{ deleted: number; ids: number[] }, string>(
+      `/api/pages/${page.id}`,
+      {
+        method: 'DELETE',
+        query: {
+          companyId: selectedWebsiteId.value,
+          ...(isAll
+            ? {}
+            : { versions: selectedDeleteVersions.value.join(',') }),
+        },
+      }
+    )
     if (isAll) {
       // Deleting all of Home's versions cascades its matching global-header/
       // global-footer versions on the backend (see [...key].delete.ts) — refetch
@@ -419,7 +553,7 @@ async function deletePage() {
       if (page.id === 'home') {
         await fetchPages()
       } else {
-        pages.value = pages.value.filter(p => p.id !== page.id)
+        pages.value = pages.value.filter((p) => p.id !== page.id)
       }
     } else {
       await fetchPages()
@@ -436,9 +570,17 @@ async function deletePage() {
 
 const pageHtmlCache = usePageHtmlCache()
 
-const GLOBAL_KEYS = ['global-header', 'global-footer', 'global-theme', 'global-config', 'shop-header', 'shop-footer', CATEGORY_BANNERS_KEY]
+const GLOBAL_KEYS = [
+  'global-header',
+  'global-footer',
+  'global-theme',
+  'global-config',
+  'shop-header',
+  'shop-footer',
+  CATEGORY_BANNERS_KEY,
+]
 const displayPages = computed(() => {
-  return pages.value.filter(p => {
+  return pages.value.filter((p) => {
     if (GLOBAL_KEYS.includes(p.id)) return false
     if (p.id === 'home' && siteConfig.state.isShopAsHomePage) return false
     return true
@@ -449,9 +591,9 @@ function editPage(page: Page) {
   const vData = selectedVersionData(page)
   pageHtmlCache.value[page.id] = vData.value
 
-  const headerPage = pages.value.find(p => p.id === 'global-header')
-  const footerPage = pages.value.find(p => p.id === 'global-footer')
-  const themePage = pages.value.find(p => p.id === 'global-theme')
+  const headerPage = pages.value.find((p) => p.id === 'global-header')
+  const footerPage = pages.value.find((p) => p.id === 'global-footer')
+  const themePage = pages.value.find((p) => p.id === 'global-theme')
 
   if (headerPage) {
     pageHtmlCache.value['global-header'] = headerPage.versions[0]?.value ?? ''
@@ -464,7 +606,9 @@ function editPage(page: Page) {
   }
 
   const nextVersion = Math.max(...page.versions.map((v) => v.version)) + 1
-  navigateTo(`/editor?pageId=${page.id}&pageName=${encodeURIComponent(page.name)}&pageVersion=${vData.version}&pageVersionStatus=${vData.status}&nextVersion=${nextVersion}&companyId=${selectedWebsiteId.value}`)
+  navigateTo(
+    `/editor?pageId=${page.id}&pageName=${encodeURIComponent(page.name)}&pageVersion=${vData.version}&pageVersionStatus=${vData.status}&nextVersion=${nextVersion}&companyId=${selectedWebsiteId.value}`
+  )
 }
 
 const showPreviewModal = ref(false)
@@ -473,9 +617,13 @@ const previewHtml = ref('')
 
 function openPreview(page: Page) {
   const vData = selectedVersionData(page)
-  const headerHtml = pages.value.find(p => p.id === 'global-header')?.versions[0]?.value ?? ''
-  const footerHtml = pages.value.find(p => p.id === 'global-footer')?.versions[0]?.value ?? ''
-  const bodyHtml = [headerHtml, vData?.value, footerHtml].filter(Boolean).join('\n')
+  const headerHtml =
+    pages.value.find((p) => p.id === 'global-header')?.versions[0]?.value ?? ''
+  const footerHtml =
+    pages.value.find((p) => p.id === 'global-footer')?.versions[0]?.value ?? ''
+  const bodyHtml = [headerHtml, vData?.value, footerHtml]
+    .filter(Boolean)
+    .join('\n')
 
   previewPageName.value = page.name
   previewHtml.value = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}</style></head><body>${bodyHtml}</body></html>`
@@ -508,9 +656,14 @@ function toSlug(name: string) {
     .replace(/^-|-$/g, '')
 }
 
-const selectedPreset = computed(() => PAGE_TYPE_OPTIONS.find((o) => o.slug === newPageType.value))
+const selectedPreset = computed(() =>
+  PAGE_TYPE_OPTIONS.find((o) => o.slug === newPageType.value)
+)
 const isCustomPage = computed(() => newPageType.value === NEW_PAGE_TYPE)
-const canCreatePage = computed(() => !!selectedPreset.value || (isCustomPage.value && !!newPageName.value.trim()))
+const canCreatePage = computed(
+  () =>
+    !!selectedPreset.value || (isCustomPage.value && !!newPageName.value.trim())
+)
 
 watch(newPageType, (type) => {
   if (type === NEW_PAGE_TYPE) nextTick(() => newPageNameInput.value?.focus())
@@ -575,7 +728,7 @@ async function createNewPage() {
         company_id: selectedWebsiteId.value ?? 1,
         updatedBy: user.value?.name ?? 'editor',
         updatedOn: new Date().toISOString(),
-      }
+      },
     })
   } catch (e) {
     console.error('[NEW PAGE] Failed to save to Odoo:', e)
@@ -585,7 +738,8 @@ async function createNewPage() {
 
 function handleModalKeydown(e: KeyboardEvent) {
   // Enter on the page-type <select> confirms an option; it must not also submit.
-  if (e.key === 'Enter' && !(e.target instanceof HTMLSelectElement)) createNewPage()
+  if (e.key === 'Enter' && !(e.target instanceof HTMLSelectElement))
+    createNewPage()
   if (e.key === 'Escape') closeNewPageModal()
 }
 </script>
@@ -593,7 +747,10 @@ function handleModalKeydown(e: KeyboardEvent) {
 <template>
   <div>
     <!-- Website selector (only shown when multiple websites exist) -->
-    <div v-if="websites && websites.length > 1" class="mb-6 flex items-center gap-2">
+    <div
+      v-if="websites && websites.length > 1"
+      class="mb-6 flex items-center gap-2"
+    >
       <label class="text-xs font-medium text-gray-500 shrink-0">Website</label>
       <select
         v-model="selectedWebsiteId"
@@ -615,7 +772,9 @@ function handleModalKeydown(e: KeyboardEvent) {
             title="Site & Theme Configuration"
             class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-gray-100 text-gray-700 transition-colors hover:bg-gray-200 hover:text-gray-900 border-none shadow-xs"
           >
-            <span class="material-symbols-outlined text-2xl leading-none">settings</span>
+            <span class="material-symbols-outlined text-2xl leading-none"
+              >settings</span
+            >
           </NuxtLink>
           <button
             v-if="websites && websites.length > 1"
@@ -623,11 +782,15 @@ function handleModalKeydown(e: KeyboardEvent) {
             class="flex h-10 items-center gap-1.5 cursor-pointer rounded-xl bg-gray-100 px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 hover:text-gray-900 border-none shadow-xs"
             @click="showCloneSiteModal = true"
           >
-            <span class="material-symbols-outlined text-xl leading-none">content_copy</span>
+            <span class="material-symbols-outlined text-xl leading-none"
+              >content_copy</span
+            >
             Clone Site
           </button>
         </div>
-        <p class="mt-1 text-sm text-gray-500">Manage and publish your store pages</p>
+        <p class="mt-1 text-sm text-gray-500">
+          Manage and publish your store pages
+        </p>
       </div>
     </div>
 
@@ -659,9 +822,31 @@ function handleModalKeydown(e: KeyboardEvent) {
           :aria-label="`Preview ${page.name}`"
           @click="openPreview(page)"
         >
-          <svg width="130" height="84" viewBox="0 0 130 84" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="0.5" y="0.5" width="129" height="83" rx="5.5" fill="white" stroke="#CBD5E1" />
-            <rect x="0.5" y="0.5" width="129" height="16" rx="5.5" fill="#F1F5F9" stroke="#CBD5E1" />
+          <svg
+            width="130"
+            height="84"
+            viewBox="0 0 130 84"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <rect
+              x="0.5"
+              y="0.5"
+              width="129"
+              height="83"
+              rx="5.5"
+              fill="white"
+              stroke="#CBD5E1"
+            />
+            <rect
+              x="0.5"
+              y="0.5"
+              width="129"
+              height="16"
+              rx="5.5"
+              fill="#F1F5F9"
+              stroke="#CBD5E1"
+            />
             <circle cx="10" cy="8.5" r="2.5" fill="#E2E8F0" />
             <circle cx="18" cy="8.5" r="2.5" fill="#E2E8F0" />
             <circle cx="26" cy="8.5" r="2.5" fill="#E2E8F0" />
@@ -679,9 +864,25 @@ function handleModalKeydown(e: KeyboardEvent) {
           <span
             class="pointer-events-none absolute bottom-2 left-2.5 flex items-center gap-1.5 text-gray-500 transition-colors duration-300 ease-out group-hover:text-white"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-3.5 w-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"
+              />
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+              />
             </svg>
             <span class="text-[11px] font-semibold">Preview</span>
           </span>
@@ -703,33 +904,63 @@ function handleModalKeydown(e: KeyboardEvent) {
         <div class="flex flex-1 flex-col gap-2 p-4">
           <!-- Name + version dropdown -->
           <div class="flex items-center justify-between gap-2">
-            <span class="truncate text-sm font-semibold text-gray-900">{{ page.name }}</span>
+            <span class="truncate text-sm font-semibold text-gray-900">{{
+              page.name
+            }}</span>
             <div class="flex items-center gap-2">
               <select
                 v-model="selectedVersions[page.id]"
                 class="shrink-0 rounded border border-gray-200 bg-white px-2 py-0.5 text-xs text-gray-600 focus:outline-none focus:ring-1 focus:ring-gray-400"
               >
-                <option v-for="v in page.versions" :key="v.version" :value="v.version">
+                <option
+                  v-for="v in page.versions"
+                  :key="v.version"
+                  :value="v.version"
+                >
                   v{{ v.version }}
                 </option>
               </select>
               <button
-                v-if="!page.isDefault && selectedVersionData(page)?.status !== 'published'"
+                v-if="
+                  !page.isDefault &&
+                  selectedVersionData(page)?.status !== 'published'
+                "
                 :disabled="deleting[page.id]"
                 class="p-1.5 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 @click.stop="confirmDeletePage(page)"
                 title="Delete page"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                  />
                 </svg>
               </button>
             </div>
           </div>
 
           <!-- Updated date -->
-          <p class="text-xs text-gray-400">Updated {{ formatDate(selectedVersionData(page)?.updatedAt ?? page.updatedAt) }}</p>
-          <p v-if="selectedVersionData(page)?.updatedBy" class="text-xs text-gray-400">by {{ selectedVersionData(page)?.updatedBy }}</p>
+          <p class="text-xs text-gray-400">
+            Updated
+            {{
+              formatDate(selectedVersionData(page)?.updatedAt ?? page.updatedAt)
+            }}
+          </p>
+          <p
+            v-if="selectedVersionData(page)?.updatedBy"
+            class="text-xs text-gray-400"
+          >
+            by {{ selectedVersionData(page)?.updatedBy }}
+          </p>
 
           <!-- Action buttons -->
           <div class="mt-auto flex items-center gap-2 pt-3">
@@ -776,16 +1007,33 @@ function handleModalKeydown(e: KeyboardEvent) {
         class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-4"
         @click.self="closePreview"
       >
-        <div class="flex h-full w-full max-w-[1600px] flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
-          <div class="flex shrink-0 items-center justify-between border-b border-gray-200 px-4 py-3">
-            <span class="text-sm font-semibold text-gray-900">{{ previewPageName }}</span>
+        <div
+          class="flex h-full w-full max-w-[1600px] flex-col overflow-hidden rounded-2xl bg-white shadow-xl"
+        >
+          <div
+            class="flex shrink-0 items-center justify-between border-b border-gray-200 px-4 py-3"
+          >
+            <span class="text-sm font-semibold text-gray-900">{{
+              previewPageName
+            }}</span>
             <button
               class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
               title="Close preview"
               @click="closePreview"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M6 18L18 6M6 6l12 12"
+                />
               </svg>
             </button>
           </div>
@@ -811,7 +1059,9 @@ function handleModalKeydown(e: KeyboardEvent) {
           @keydown="handleModalKeydown"
         >
           <h2 class="text-base font-semibold text-gray-900">New Page</h2>
-          <p class="mt-1 text-xs text-gray-500">Choose a page type, or give your page a name to get started.</p>
+          <p class="mt-1 text-xs text-gray-500">
+            Choose a page type, or give your page a name to get started.
+          </p>
 
           <div class="mt-4">
             <select
@@ -821,14 +1071,25 @@ function handleModalKeydown(e: KeyboardEvent) {
             >
               <option value="" disabled>Select a page type…</option>
               <option :value="NEW_PAGE_TYPE">New page</option>
-              <optgroup v-for="group in PAGE_TYPE_GROUPS" :key="group" :label="group">
+              <optgroup
+                v-for="group in PAGE_TYPE_GROUPS"
+                :key="group"
+                :label="group"
+              >
                 <option
-                  v-for="opt in PAGE_TYPE_OPTIONS.filter((o) => o.group === group)"
+                  v-for="opt in PAGE_TYPE_OPTIONS.filter(
+                    (o) => o.group === group
+                  )"
                   :key="opt.slug"
                   :value="opt.slug"
                   :disabled="pages.some((p) => p.id === opt.slug)"
                 >
-                  {{ opt.name }}{{ pages.some((p) => p.id === opt.slug) ? ' (already created)' : '' }}
+                  {{ opt.name
+                  }}{{
+                    pages.some((p) => p.id === opt.slug)
+                      ? ' (already created)'
+                      : ''
+                  }}
                 </option>
               </optgroup>
             </select>
@@ -843,13 +1104,24 @@ function handleModalKeydown(e: KeyboardEvent) {
             />
             <!-- Slug preview -->
             <p v-if="selectedPreset" class="mt-1.5 text-xs text-gray-400">
-              Slug: <span class="font-mono text-gray-600">/{{ selectedPreset.slug }}</span>
+              Slug:
+              <span class="font-mono text-gray-600"
+                >/{{ selectedPreset.slug }}</span
+              >
             </p>
-            <p v-else-if="isCustomPage && newPageName.trim()" class="mt-1.5 text-xs text-gray-400">
-              Slug: <span class="font-mono text-gray-600">/{{ toSlug(newPageName) }}</span>
+            <p
+              v-else-if="isCustomPage && newPageName.trim()"
+              class="mt-1.5 text-xs text-gray-400"
+            >
+              Slug:
+              <span class="font-mono text-gray-600"
+                >/{{ toSlug(newPageName) }}</span
+              >
             </p>
             <!-- Error -->
-            <p v-if="newPageError" class="mt-1.5 text-xs text-red-500">{{ newPageError }}</p>
+            <p v-if="newPageError" class="mt-1.5 text-xs text-red-500">
+              {{ newPageError }}
+            </p>
           </div>
 
           <div class="mt-5 flex gap-2">
@@ -902,15 +1174,36 @@ function handleModalKeydown(e: KeyboardEvent) {
               class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl"
             >
               <div class="flex items-start gap-3">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-500">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4.5 w-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                <span
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-500"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="h-4.5 w-4.5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                    />
                   </svg>
                 </span>
                 <div class="min-w-0 pt-0.5">
-                  <h3 id="delete-modal-title" class="text-base font-semibold text-gray-900">Delete page</h3>
+                  <h3
+                    id="delete-modal-title"
+                    class="text-base font-semibold text-gray-900"
+                  >
+                    Delete page
+                  </h3>
                   <p class="mt-0.5 text-sm text-gray-500">
-                    <span class="font-medium text-gray-900">{{ pageToDelete?.name }}</span> will be permanently removed. This cannot be undone.
+                    <span class="font-medium text-gray-900">{{
+                      pageToDelete?.name
+                    }}</span>
+                    will be permanently removed. This cannot be undone.
                   </p>
                 </div>
               </div>
@@ -920,7 +1213,9 @@ function handleModalKeydown(e: KeyboardEvent) {
                 class="mt-5"
                 :class="{ 'pointer-events-none opacity-60': deleteInFlight }"
               >
-                <label class="flex cursor-pointer items-center justify-between rounded-lg border border-gray-200 px-3 py-2 hover:bg-gray-50">
+                <label
+                  class="flex cursor-pointer items-center justify-between rounded-lg border border-gray-200 px-3 py-2 hover:bg-gray-50"
+                >
                   <span class="flex items-center gap-2.5">
                     <input
                       ref="selectAllCheckboxRef"
@@ -929,17 +1224,28 @@ function handleModalKeydown(e: KeyboardEvent) {
                       class="cursor-pointer accent-gray-900"
                       @change="toggleSelectAllDeleteVersions"
                     />
-                    <span class="text-sm font-medium text-gray-900">Select all</span>
+                    <span class="text-sm font-medium text-gray-900"
+                      >Select all</span
+                    >
                   </span>
-                  <span class="text-xs text-gray-400">{{ selectedDeleteVersions.length }} of {{ deletableVersions.length }} selected</span>
+                  <span class="text-xs text-gray-400"
+                    >{{ selectedDeleteVersions.length }} of
+                    {{ deletableVersions.length }} selected</span
+                  >
                 </label>
 
-                <div class="mt-2 max-h-44 space-y-1 overflow-y-auto rounded-lg border border-gray-100 p-1.5">
+                <div
+                  class="mt-2 max-h-44 space-y-1 overflow-y-auto rounded-lg border border-gray-100 p-1.5"
+                >
                   <label
                     v-for="v in deletableVersions"
                     :key="v.version"
                     class="flex cursor-pointer items-center justify-between gap-2 rounded-md border px-2.5 py-2 transition-colors"
-                    :class="selectedDeleteVersions.includes(v.version) ? 'border-gray-900 bg-gray-50' : 'border-transparent hover:bg-gray-50'"
+                    :class="
+                      selectedDeleteVersions.includes(v.version)
+                        ? 'border-gray-900 bg-gray-50'
+                        : 'border-transparent hover:bg-gray-50'
+                    "
                   >
                     <span class="flex items-center gap-2.5">
                       <input
@@ -948,9 +1254,13 @@ function handleModalKeydown(e: KeyboardEvent) {
                         class="cursor-pointer accent-gray-900"
                         @change="toggleDeleteVersion(v.version)"
                       />
-                      <span class="text-sm text-gray-900">v{{ v.version }}</span>
+                      <span class="text-sm text-gray-900"
+                        >v{{ v.version }}</span
+                      >
                     </span>
-                    <span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
+                    <span
+                      class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700"
+                    >
                       {{ v.status }}
                     </span>
                   </label>
@@ -960,10 +1270,14 @@ function handleModalKeydown(e: KeyboardEvent) {
               <!-- The published version, if any, is never listed above at all —
                    it can only be deleted after being unpublished first. -->
               <p
-                v-if="pageToDelete && pageToDelete.versions.length > deletableVersions.length"
+                v-if="
+                  pageToDelete &&
+                  pageToDelete.versions.length > deletableVersions.length
+                "
                 class="mt-3 text-xs text-gray-400"
               >
-                The published version isn't shown here — unpublish it first to delete it.
+                The published version isn't shown here — unpublish it first to
+                delete it.
               </p>
 
               <!-- Full page removal: every version is going, so the page
@@ -972,18 +1286,38 @@ function handleModalKeydown(e: KeyboardEvent) {
                    and a type-to-confirm gate instead of just a note. Only
                    possible when there's no published version to begin with,
                    since one can never be selected above. -->
-              <div v-if="isFullPageRemoval" class="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-3">
+              <div
+                v-if="isFullPageRemoval"
+                class="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-3"
+              >
                 <div class="flex items-start gap-2">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="mt-0.5 h-4 w-4 shrink-0 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="mt-0.5 h-4 w-4 shrink-0 text-red-500"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
+                    />
                   </svg>
                   <p class="text-xs font-medium leading-relaxed text-red-700">
-                    This permanently deletes <span class="font-semibold">{{ pageToDelete?.name }}</span> and removes it from your live site.
+                    This permanently deletes
+                    <span class="font-semibold">{{ pageToDelete?.name }}</span>
+                    and removes it from your live site.
                   </p>
                 </div>
                 <div class="mt-2.5">
                   <label class="block text-xs text-red-700">
-                    Type <span class="font-mono font-semibold">{{ pageToDelete?.name }}</span> to confirm
+                    Type
+                    <span class="font-mono font-semibold">{{
+                      pageToDelete?.name
+                    }}</span>
+                    to confirm
                   </label>
                   <input
                     v-model="deleteConfirmText"
@@ -995,7 +1329,9 @@ function handleModalKeydown(e: KeyboardEvent) {
                 </div>
               </div>
 
-              <p v-if="deleteError" class="mt-4 text-xs text-red-600">{{ deleteError }}</p>
+              <p v-if="deleteError" class="mt-4 text-xs text-red-600">
+                {{ deleteError }}
+              </p>
 
               <div class="mt-6 flex gap-2">
                 <button
@@ -1010,7 +1346,10 @@ function handleModalKeydown(e: KeyboardEvent) {
                   :disabled="deleteConfirmDisabled"
                   @click="deletePage()"
                 >
-                  <span v-if="deleteInFlight" class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  <span
+                    v-if="deleteInFlight"
+                    class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white"
+                  />
                   {{ deleteInFlight ? 'Deleting…' : 'Delete' }}
                 </button>
               </div>

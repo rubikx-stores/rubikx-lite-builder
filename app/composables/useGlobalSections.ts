@@ -1,5 +1,34 @@
-export const NAVBAR_TITLES = ['Mega-menu-Header', 'Ru2-Mega-Menu-Header', 'Ru3-Mega-Header', 'Ru4-Navbar', 'Ru5-Dynamic-Navbar', 'Ru6-Hamburger-Navbar', 'Ru7-Navbar', 'Ru8-Navbar', 'Ru1 Techwire Navbar', 'Ru1 Homepage Navbar', 'Ru1-Navbar', 'Ru2-Home-Navbar', 'Ru3-Home-Navbar', 'Ru4 Homepage Navbar']
-export const FOOTER_TITLES = ['Ru1 Techwire Footer', 'Footer-1', 'Ru1 Homepage Footer', 'Ru1-Footer', 'Ru2-Footer', 'Ru3-Footer', 'Ru4-Footer', 'Ru5-Footer', 'Ru6-Footer', 'Ru7-Footer', 'Ru2-Home-Footer', 'Ru3-Home-Footer', 'Ru4 Homepage Footer']
+export const NAVBAR_TITLES = [
+  'Mega-menu-Header',
+  'Ru2-Mega-Menu-Header',
+  'Ru3-Mega-Header',
+  'Ru4-Navbar',
+  'Ru5-Dynamic-Navbar',
+  'Ru6-Hamburger-Navbar',
+  'Ru7-Navbar',
+  'Ru8-Navbar',
+  'Ru1 Techwire Navbar',
+  'Ru1 Homepage Navbar',
+  'Ru1-Navbar',
+  'Ru2-Home-Navbar',
+  'Ru3-Home-Navbar',
+  'Ru4 Homepage Navbar',
+]
+export const FOOTER_TITLES = [
+  'Ru1 Techwire Footer',
+  'Footer-1',
+  'Ru1 Homepage Footer',
+  'Ru1-Footer',
+  'Ru2-Footer',
+  'Ru3-Footer',
+  'Ru4-Footer',
+  'Ru5-Footer',
+  'Ru6-Footer',
+  'Ru7-Footer',
+  'Ru2-Home-Footer',
+  'Ru3-Home-Footer',
+  'Ru4 Homepage Footer',
+]
 
 // Only these pages are allowed to write the site-wide global-header/global-footer
 // CMS records. Every other page still gets global-header/global-footer stitched
@@ -9,7 +38,13 @@ export const GLOBAL_OWNER_PAGES = ['home', 'shop']
 // CMS keys that are internal storage slots, not real content pages — never
 // offered as a page to clone/select in page pickers (Clone Design/Clone Site
 // modals, etc).
-export const INTERNAL_CMS_KEYS = new Set(['global-header', 'global-footer', 'global-theme', 'global-config', 'category-banners'])
+export const INTERNAL_CMS_KEYS = new Set([
+  'global-header',
+  'global-footer',
+  'global-theme',
+  'global-config',
+  'category-banners',
+])
 
 // ── Category banners ─────────────────────────────────────────────────────────
 // ONE site-wide CMS record, written only by the home page's publish (never by
@@ -32,31 +67,46 @@ const RU10_TITLE = 'Ru10-Shop-By-Category'
 export function buildCategoryBannersValue(pageHtml: string): string {
   const banners: Record<string, string> = {}
   const doc = new DOMParser().parseFromString(pageHtml || '', 'text/html')
-  doc.querySelectorAll(`section[data-component-title="${RU10_TITLE}"]`).forEach((section) => {
-    let props: any
-    try {
-      props = JSON.parse(decodeURIComponent(section.getAttribute('data-component-props') || ''))
-    } catch {
-      return
-    }
-    const all: any[] = Array.isArray(props?.categories) ? props.categories : []
-    const limit = props?.displayLimit && props.displayLimit !== 'All' ? Number(props.displayLimit) : null
-    const shown = limit && limit > 0 ? all.slice(0, limit) : all
-    for (const cat of shown) {
-      const name = String(cat?.name ?? '').trim()
-      const html = String(cat?.description ?? '').trim()
-      if (!name || !html) continue
-      const probe = new DOMParser().parseFromString(html, 'text/html')
-      if (!probe.body.textContent?.trim()) continue
-      banners[name] = html // duplicate category: last one wins
-    }
-  })
+  doc
+    .querySelectorAll(`section[data-component-title="${RU10_TITLE}"]`)
+    .forEach((section) => {
+      let props: any
+      try {
+        props = JSON.parse(
+          decodeURIComponent(section.getAttribute('data-component-props') || '')
+        )
+      } catch {
+        return
+      }
+      const all: any[] = Array.isArray(props?.categories)
+        ? props.categories
+        : []
+      const limit =
+        props?.displayLimit && props.displayLimit !== 'All'
+          ? Number(props.displayLimit)
+          : null
+      const shown = limit && limit > 0 ? all.slice(0, limit) : all
+      for (const cat of shown) {
+        const name = String(cat?.name ?? '').trim()
+        const html = String(cat?.description ?? '').trim()
+        if (!name || !html) continue
+        const probe = new DOMParser().parseFromString(html, 'text/html')
+        if (!probe.body.textContent?.trim()) continue
+        banners[name] = html // duplicate category: last one wins
+      }
+    })
   return JSON.stringify(banners)
 }
 
 // Shop theme mockup blocks (product grid/filters/breadcrumb) — live product data
 // replaces these on the real storefront, so they're stripped out at publish time.
-export const SHOP_TITLES = ['Ru1 Shop Hero', 'Ru1 Shop Content', 'Ru2 Shop Header', 'Ru2 Shop Filters', 'Ru2 Shop Products']
+export const SHOP_TITLES = [
+  'Ru1 Shop Hero',
+  'Ru1 Shop Content',
+  'Ru2 Shop Header',
+  'Ru2 Shop Filters',
+  'Ru2 Shop Products',
+]
 
 export interface ShopPublishSplit {
   // Sent under the page's own key. Never section content — just the style/script
@@ -94,15 +144,25 @@ export function splitShopSectionsForPublish(html: string): ShopPublishSplit {
   if (!html) return { mainHtml: html, shopHeaderHtml: '', shopFooterHtml: '' }
 
   const doc = new DOMParser().parseFromString(html, 'text/html')
-  const sections = Array.from(doc.querySelectorAll('section[data-component-title]'))
+  const sections = Array.from(
+    doc.querySelectorAll('section[data-component-title]')
+  )
   const shopIndices = sections
-    .map((s, i) => (SHOP_TITLES.includes(s.getAttribute('data-component-title') ?? '') ? i : -1))
-    .filter(i => i !== -1)
+    .map((s, i) =>
+      SHOP_TITLES.includes(s.getAttribute('data-component-title') ?? '')
+        ? i
+        : -1
+    )
+    .filter((i) => i !== -1)
 
   // DOMParser hoists leading <style>/<script> tags into <head> per HTML5 parsing
   // rules (before the first real body content), so both containers need checking.
-  const preamble = Array.from(doc.querySelectorAll('head > style, head > script, body > style, body > script'))
-    .map(el => el.outerHTML)
+  const preamble = Array.from(
+    doc.querySelectorAll(
+      'head > style, head > script, body > style, body > script'
+    )
+  )
+    .map((el) => el.outerHTML)
     .join('\n')
 
   // The caller only invokes this for the dedicated "shop" page (gated by
@@ -111,8 +171,12 @@ export function splitShopSectionsForPublish(html: string): ShopPublishSplit {
   // the whole page as header content rather than routing it to the "shop" key,
   // which the live storefront never reads, so a banner-only shop page still
   // reaches the live site.
-  const headerSecs = shopIndices.length === 0 ? sections : sections.slice(0, shopIndices[0])
-  const footerSecs = shopIndices.length === 0 ? [] : sections.slice(shopIndices[shopIndices.length - 1] + 1)
+  const headerSecs =
+    shopIndices.length === 0 ? sections : sections.slice(0, shopIndices[0])
+  const footerSecs =
+    shopIndices.length === 0
+      ? []
+      : sections.slice(shopIndices[shopIndices.length - 1] + 1)
 
   // Zero sections → publish an HTML comment, not the preamble. Still
   // non-empty (satisfies the CMS), but sanitizes down to '' on the storefront
@@ -122,7 +186,11 @@ export function splitShopSectionsForPublish(html: string): ShopPublishSplit {
   // banner live forever) or sending real markup that reads as truthy and
   // permanently hides that fallback.
   const build = (secs: Element[]) =>
-    secs.length ? [preamble, secs.map(s => s.outerHTML).join('\n')].filter(Boolean).join('\n') : '<!-- cleared -->'
+    secs.length
+      ? [preamble, secs.map((s) => s.outerHTML).join('\n')]
+          .filter(Boolean)
+          .join('\n')
+      : '<!-- cleared -->'
 
   return {
     mainHtml: html,
