@@ -2,6 +2,7 @@ import { getHeader } from 'h3'
 import {
   GLOBAL_OWNER_PAGES,
   INTERNAL_CMS_KEYS,
+  isRolePageKey,
 } from '../../../composables/useGlobalSections'
 import {
   cloneSourceToTargets,
@@ -44,9 +45,11 @@ export default defineEventHandler(
       query: { companyId: body.sourceCompanyId },
       headers: { cookie },
     })
+    // Role-group pages are skipped: their keys carry the source site's Odoo
+    // role group ids, which don't belong to the target site.
     const pageKeys = sourcePages
       .map((p) => p.id)
-      .filter((id) => !INTERNAL_CMS_KEYS.has(id))
+      .filter((id) => !INTERNAL_CMS_KEYS.has(id) && !isRolePageKey(id))
 
     const results: CloneResult[] = []
     // home and shop are both GLOBAL_OWNER_PAGES, and cloning either one also

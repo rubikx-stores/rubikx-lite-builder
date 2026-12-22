@@ -44,7 +44,39 @@ export const INTERNAL_CMS_KEYS = new Set([
   'global-theme',
   'global-config',
   'category-banners',
+  'home-role-order',
 ])
+
+// ── Role-group pages ─────────────────────────────────────────────────────────
+// A page can have one variant per Odoo role group, keyed
+// `<pageKey>--rg-<roleGroupId>` (e.g. `home--rg-3`, `aboutus--rg-3`,
+// `password/reset--rg-3`), plus one settings record `home-role-order` (JSON
+// array of role group ids, highest priority first) that decides which variant
+// wins, on every page, for a user in several groups. The storefront
+// (rubikx-lite server/utils/roleHome.ts) swaps the winning published variant
+// into the plain page key server-side and never exposes these keys. Keep both
+// key formats in sync with that file.
+export const ROLE_PAGE_SEPARATOR = '--rg-'
+// Named for home when it was the only role page; it now ranks groups for every page.
+export const ROLE_HOME_ORDER_KEY = 'home-role-order'
+// Pages that can't have role variants: shop's banners live in separate
+// shop-header/shop-footer records, and the global sections are site-wide.
+export const ROLE_PAGE_EXCLUDED_KEYS = new Set([
+  'shop',
+  'shop-header',
+  'shop-footer',
+  ...INTERNAL_CMS_KEYS,
+])
+const ROLE_PAGE_KEY = /^(.+)--rg-(\d+)$/
+export const rolePageKey = (pageKey: string, roleGroupId: number | string) =>
+  `${pageKey}${ROLE_PAGE_SEPARATOR}${roleGroupId}`
+export function parseRolePageKey(
+  key: string
+): { pageKey: string; roleGroupId: number } | null {
+  const m = ROLE_PAGE_KEY.exec(key)
+  return m ? { pageKey: m[1]!, roleGroupId: Number(m[2]) } : null
+}
+export const isRolePageKey = (key: string) => ROLE_PAGE_KEY.test(key)
 
 // ── Category banners ─────────────────────────────────────────────────────────
 // ONE site-wide CMS record, written only by the home page's publish (never by

@@ -6,10 +6,14 @@ import {
   GLOBAL_OWNER_PAGES,
   CATEGORY_BANNERS_KEY,
   CATEGORY_BANNERS_OWNER_PAGE,
+  ROLE_HOME_ORDER_KEY,
+  ROLE_PAGE_EXCLUDED_KEYS,
+  rolePageKey,
+  parseRolePageKey,
 } from '~/composables/useGlobalSections'
 import { resetThemeToDefaults } from '~/composables/editor/useThemeColors'
 import CloneSiteModal from '~/components/builder/CloneSiteModal.client.vue'
-import type { Website } from '~/types/website'
+import type { Website, RoleGroup } from '~/types/website'
 
 definePageMeta({ layout: 'dashboard' })
 
@@ -75,6 +79,39 @@ const PAGE_TYPE_OPTIONS = [
 ]
 const PAGE_TYPE_GROUPS = ['Pages', 'Auth']
 
+// Role groups assigned to the selected site (ResCompany.roleGroupIds, returned
+// by /api/websites). Any page can get a variant per group (key
+// `<pageKey>--rg-<id>`); the storefront shows it to members instead of the
+// page itself.
+const roleGroups = computed<RoleGroup[]>(
+  () =>
+    websites.value?.find((w) => w.id === selectedWebsiteId.value)?.roleGroups ??
+    []
+)
+// '' = the normal page everyone sees; otherwise the role group id it's for.
+const newPageRoleGroupId = ref<number | ''>('')
+
+const roleGroupName = (id: number) =>
+  roleGroups.value.find((g) => g.id === id)?.name ?? `Role group #${id}`
+const isRolePage = (page: { id: string }) => parseRolePageKey(page.id) !== null
+const isHomeVariant = (page: { id: string }) =>
+  page.id === 'home' || parseRolePageKey(page.id)?.pageKey === 'home'
+// Display name of a plain page key: its preset name, Home, or the saved page name.
+function basePageName(pageKey: string) {
+  if (pageKey === 'home') return 'Home'
+  return (
+    PAGE_TYPE_OPTIONS.find((o) => o.slug === pageKey)?.name ??
+    pages.value.find((p) => p.id === pageKey)?.name ??
+    pageKey
+  )
+}
+function pageLabel(page: Page) {
+  const role = parseRolePageKey(page.id)
+  return role
+    ? `${basePageName(role.pageKey)} · ${roleGroupName(role.roleGroupId)}`
+    : page.name
+}
+
 // Clone Site modal state
 const showCloneSiteModal = ref(false)
 
@@ -115,6 +152,121 @@ async function fetchPages() {
   }
 }
 watch(selectedWebsiteId, fetchPages, { immediate: true })
+
+// ── Role group priority ──────────────────────────────────────────────────────
+// On every page, a user in several role groups sees the variant of the group
+// ranked highest here that has one. Saved as `home-role-order` (JSON array of
+// ids); groups missing from the list rank after it, lowest id first (same rule
+// as the storefront).
+const rolePages = computed(() =>
+  pages.value.filter(
+    (p) =>
+      isRolePage(p) &&
+      // Shop-as-home never serves home, so its variants don't count.
+      !(isHomeVariant(p) && siteConfig.state.isShopAsHomePage)
+  )
+)
+const savedRoleOrder = computed<number[]>(() => {
+  const latest = pages.value.find((p) => p.id === ROLE_HOME_ORDER_KEY)
+    ?.versions[0]?.value
+  try {
+    const parsed = JSON.parse(latest ?? '[]')
+    return Array.isArray(parsed)
+      ? parsed.map(Number).filter(Number.isInteger)
+      : []
+  } catch {
+    return []
+  }
+})
+const roleOrder = ref<number[]>([])
+function resetRoleOrder() {
+  const ids = [
+    ...new Set(
+      rolePages.value
+        .map((p) => parseRolePageKey(p.id)?.roleGroupId)
+        .filter((id): id is number => id !== undefined)
+    ),
+  ]
+  const rank = (id: number) => {
+    const i = savedRoleOrder.value.indexOf(id)
+    return i === -1 ? Number.MAX_SAFE_INTEGER : i
+  }
+  roleOrder.value = [...ids].sort((a, b) => rank(a) - rank(b) || a - b)
+}
+watch([rolePages, savedRoleOrder], resetRoleOrder, { immediate: true })
+const roleOrderDirty = computed(() => {
+  const saved = savedRoleOrder.value.filter((id) =>
+    roleOrder.value.includes(id)
+  )
+  return (
+    saved.length !== roleOrder.value.length ||
+    saved.some((id, i) => id !== roleOrder.value[i])
+  )
+})
+function moveRole(index: number, delta: number) {
+  const target = index + delta
+  if (target < 0 || target >= roleOrder.value.length) return
+  const next = [...roleOrder.value]
+  ;[next[index], next[target]] = [next[target]!, next[index]!]
+  roleOrder.value = next
+}
+const savingRoleOrder = ref(false)
+const roleOrderError = ref('')
+async function saveRoleOrder() {
+  savingRoleOrder.value = true
+  roleOrderError.value = ''
+  const existing = pages.value.find((p) => p.id === ROLE_HOME_ORDER_KEY)
+  const versions = existing?.versions ?? []
+  const version = versions.length
+    ? Math.max(...versions.map((v) => Number(v.version) || 0)) + 1
+    : 1
+  const commonFields = {
+    companyId: selectedWebsiteId.value ?? 1,
+    company_id: selectedWebsiteId.value ?? 1,
+    updatedBy: user.value?.name ?? 'editor',
+    updatedOn: new Date().toISOString(),
+  }
+  const value = JSON.stringify(roleOrder.value)
+  try {
+    await $fetch('/api/proxy/odoo/cms', {
+      method: 'POST',
+      body: {
+        ...commonFields,
+        key: ROLE_HOME_ORDER_KEY,
+        value,
+        version,
+        state: 'published',
+      },
+    })
+    await Promise.all(
+      demotePayloads(ROLE_HOME_ORDER_KEY, version, versions, commonFields)
+    )
+    const row = {
+      version,
+      updatedAt: commonFields.updatedOn,
+      updatedBy: commonFields.updatedBy,
+      status: 'published',
+      value,
+    }
+    versions.forEach((v) => {
+      v.status = 'draft'
+    })
+    if (existing) existing.versions.unshift(row)
+    else
+      pages.value.push({
+        id: ROLE_HOME_ORDER_KEY,
+        name: ROLE_HOME_ORDER_KEY,
+        slug: `/${ROLE_HOME_ORDER_KEY}`,
+        status: 'published',
+        updatedAt: row.updatedAt,
+        versions: [row],
+      })
+  } catch (e: any) {
+    roleOrderError.value = e?.data?.message ?? 'Failed to save priority'
+  } finally {
+    savingRoleOrder.value = false
+  }
+}
 
 function selectedVersionData(page: Page) {
   const vNum = selectedVersions.value[page.id]
@@ -578,11 +730,13 @@ const GLOBAL_KEYS = [
   'shop-header',
   'shop-footer',
   CATEGORY_BANNERS_KEY,
+  ROLE_HOME_ORDER_KEY,
 ]
 const displayPages = computed(() => {
   return pages.value.filter((p) => {
     if (GLOBAL_KEYS.includes(p.id)) return false
-    if (p.id === 'home' && siteConfig.state.isShopAsHomePage) return false
+    // Shop-as-home redirects `/` to /shop, so no home variant is ever shown.
+    if (isHomeVariant(p) && siteConfig.state.isShopAsHomePage) return false
     return true
   })
 })
@@ -607,7 +761,7 @@ function editPage(page: Page) {
 
   const nextVersion = Math.max(...page.versions.map((v) => v.version)) + 1
   navigateTo(
-    `/editor?pageId=${page.id}&pageName=${encodeURIComponent(page.name)}&pageVersion=${vData.version}&pageVersionStatus=${vData.status}&nextVersion=${nextVersion}&companyId=${selectedWebsiteId.value}`
+    `/editor?pageId=${page.id}&pageName=${encodeURIComponent(pageLabel(page))}&pageVersion=${vData.version}&pageVersionStatus=${vData.status}&nextVersion=${nextVersion}&companyId=${selectedWebsiteId.value}`
   )
 }
 
@@ -625,7 +779,7 @@ function openPreview(page: Page) {
     .filter(Boolean)
     .join('\n')
 
-  previewPageName.value = page.name
+  previewPageName.value = pageLabel(page)
   previewHtml.value = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}</style></head><body>${bodyHtml}</body></html>`
   showPreviewModal.value = true
 }
@@ -656,8 +810,47 @@ function toSlug(name: string) {
     .replace(/^-|-$/g, '')
 }
 
+const HOME_GROUP = 'Home'
+const YOUR_PAGES_GROUP = 'Your pages'
+// For a role variant, Home and the site's own custom pages can be picked too
+// (their plain versions already exist, so they're never offered without a group).
+const PAGE_TYPE_OPTIONS_ALL = computed(() => {
+  if (newPageRoleGroupId.value === '') return PAGE_TYPE_OPTIONS
+  const presetSlugs = new Set(PAGE_TYPE_OPTIONS.map((o) => o.slug))
+  const customPages = pages.value
+    .filter(
+      (p) =>
+        p.id !== 'home' &&
+        !presetSlugs.has(p.id) &&
+        !isRolePage(p) &&
+        !ROLE_PAGE_EXCLUDED_KEYS.has(p.id) &&
+        !GLOBAL_KEYS.includes(p.id)
+    )
+    .map((p) => ({ group: YOUR_PAGES_GROUP, slug: p.id, name: p.name }))
+  return [
+    ...(siteConfig.state.isShopAsHomePage
+      ? []
+      : [{ group: HOME_GROUP, slug: 'home', name: 'Home' }]),
+    ...PAGE_TYPE_OPTIONS,
+    ...customPages,
+  ]
+})
+const PAGE_TYPE_GROUPS_ALL = computed(() => {
+  const groups = new Set(PAGE_TYPE_OPTIONS_ALL.value.map((o) => o.group))
+  return [HOME_GROUP, ...PAGE_TYPE_GROUPS, YOUR_PAGES_GROUP].filter((g) =>
+    groups.has(g)
+  )
+})
+// The CMS key a chosen page would be saved under: the plain key, or its role variant.
+const newPageKey = (pageKey: string) =>
+  newPageRoleGroupId.value === ''
+    ? pageKey
+    : rolePageKey(pageKey, newPageRoleGroupId.value)
+const pageKeyTaken = (pageKey: string) =>
+  pages.value.some((p) => p.id === newPageKey(pageKey))
+
 const selectedPreset = computed(() =>
-  PAGE_TYPE_OPTIONS.find((o) => o.slug === newPageType.value)
+  PAGE_TYPE_OPTIONS_ALL.value.find((o) => o.slug === newPageType.value)
 )
 const isCustomPage = computed(() => newPageType.value === NEW_PAGE_TYPE)
 const canCreatePage = computed(
@@ -668,10 +861,21 @@ const canCreatePage = computed(
 watch(newPageType, (type) => {
   if (type === NEW_PAGE_TYPE) nextTick(() => newPageNameInput.value?.focus())
 })
+// Switching group changes which page types exist, so drop a choice that's gone.
+watch(newPageRoleGroupId, () => {
+  if (
+    newPageType.value &&
+    newPageType.value !== NEW_PAGE_TYPE &&
+    !selectedPreset.value
+  )
+    newPageType.value = ''
+  newPageError.value = ''
+})
 
 function openNewPageModal() {
   newPageName.value = ''
   newPageType.value = ''
+  newPageRoleGroupId.value = ''
   newPageError.value = ''
   showNewPageModal.value = true
 }
@@ -680,6 +884,7 @@ function closeNewPageModal() {
   showNewPageModal.value = false
   newPageName.value = ''
   newPageType.value = ''
+  newPageRoleGroupId.value = ''
   newPageError.value = ''
 }
 
@@ -694,34 +899,48 @@ async function createNewPage() {
     newPageError.value = 'Page name is required.'
     return
   }
-  const slug = preset ? preset.slug : toSlug(name)
-  if (!slug) {
+  const baseSlug = preset ? preset.slug : toSlug(name)
+  if (!baseSlug) {
     newPageError.value = 'Please enter a valid page name.'
     return
   }
+  const isVariant = newPageRoleGroupId.value !== ''
+  if (isVariant && ROLE_PAGE_EXCLUDED_KEYS.has(baseSlug)) {
+    newPageError.value = `"${baseSlug}" can't have a role group version.`
+    return
+  }
+  const slug = newPageKey(baseSlug)
   if (pages.value.some((p) => p.id === slug)) {
-    newPageError.value = `A page named "${slug}" already exists.`
+    newPageError.value = isVariant
+      ? `${name} already has a version for ${roleGroupName(Number(newPageRoleGroupId.value))}.`
+      : `A page named "${slug}" already exists.`
     return
   }
   const now = new Date().toISOString()
+  // A role variant starts as a copy of the latest design of its page, not a blank page.
+  const seedHtml = isVariant
+    ? (pages.value.find((p) => p.id === baseSlug)?.versions[0]?.value ?? '')
+    : ''
   const newPage = {
     id: slug,
     name,
     slug: `/${slug}`,
     status: 'draft',
     updatedAt: now,
-    versions: [{ version: 1, updatedAt: now, status: 'draft', value: '' }],
+    versions: [
+      { version: 1, updatedAt: now, status: 'draft', value: seedHtml },
+    ],
   }
   pages.value.unshift(newPage)
   selectedVersions.value[slug] = 1
-  pageHtmlCache.value[slug] = ''
+  pageHtmlCache.value[slug] = seedHtml
   // Save empty page to Odoo so it persists on refresh
   try {
     await $fetch('/api/proxy/odoo/cms', {
       method: 'POST',
       body: {
         key: slug,
-        value: ' ',
+        value: seedHtml.trim() ? seedHtml : ' ',
         version: 1,
         state: 'draft',
         companyId: selectedWebsiteId.value ?? 1,
@@ -802,6 +1021,65 @@ function handleModalKeydown(e: KeyboardEvent) {
       @cloned="fetchPages"
     />
 
+    <!-- Role group priority: only matters once a user could match several variants -->
+    <div
+      v-if="!loadingPages && roleOrder.length > 1"
+      class="mb-6 rounded-xl border border-gray-200 bg-white p-4"
+    >
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-semibold text-gray-900">
+            Role group priority
+          </h2>
+          <p class="mt-0.5 text-xs text-gray-500">
+            On each page, a shopper in several role groups sees the version of
+            the highest group that has one published. Everyone else sees the
+            normal page.
+          </p>
+        </div>
+        <button
+          :disabled="!roleOrderDirty || savingRoleOrder"
+          class="shrink-0 rounded-lg bg-black px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-gray-800 disabled:opacity-40"
+          @click="saveRoleOrder"
+        >
+          {{ savingRoleOrder ? 'Saving…' : 'Save priority' }}
+        </button>
+      </div>
+      <ol class="mt-3 space-y-1.5">
+        <li
+          v-for="(id, i) in roleOrder"
+          :key="id"
+          class="flex items-center justify-between rounded-lg border border-gray-100 px-3 py-1.5 text-sm text-gray-800"
+        >
+          <span
+            ><span class="mr-2 text-xs text-gray-400">{{ i + 1 }}.</span
+            >{{ roleGroupName(id) }}</span
+          >
+          <span class="flex gap-1">
+            <button
+              :disabled="i === 0"
+              class="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30"
+              :aria-label="`Move ${roleGroupName(id)} up`"
+              @click="moveRole(i, -1)"
+            >
+              ↑
+            </button>
+            <button
+              :disabled="i === roleOrder.length - 1"
+              class="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30"
+              :aria-label="`Move ${roleGroupName(id)} down`"
+              @click="moveRole(i, 1)"
+            >
+              ↓
+            </button>
+          </span>
+        </li>
+      </ol>
+      <p v-if="roleOrderError" class="mt-2 text-xs text-red-500">
+        {{ roleOrderError }}
+      </p>
+    </div>
+
     <!-- Loading -->
     <div v-if="loadingPages" class="py-16 text-center text-sm text-gray-400">
       Loading…
@@ -819,7 +1097,7 @@ function handleModalKeydown(e: KeyboardEvent) {
         <button
           type="button"
           class="group relative flex h-36 w-full items-center justify-center bg-slate-50"
-          :aria-label="`Preview ${page.name}`"
+          :aria-label="`Preview ${pageLabel(page)}`"
           @click="openPreview(page)"
         >
           <svg
@@ -904,9 +1182,15 @@ function handleModalKeydown(e: KeyboardEvent) {
         <div class="flex flex-1 flex-col gap-2 p-4">
           <!-- Name + version dropdown -->
           <div class="flex items-center justify-between gap-2">
-            <span class="truncate text-sm font-semibold text-gray-900">{{
-              page.name
-            }}</span>
+            <span
+              class="truncate text-sm font-semibold text-gray-900"
+              :title="
+                isRolePage(page)
+                  ? `Shown instead of ${basePageName(parseRolePageKey(page.id)!.pageKey)} to members of this role group`
+                  : undefined
+              "
+              >{{ pageLabel(page) }}</span
+            >
             <div class="flex items-center gap-2">
               <select
                 v-model="selectedVersions[page.id]"
@@ -1064,6 +1348,25 @@ function handleModalKeydown(e: KeyboardEvent) {
           </p>
 
           <div class="mt-4">
+            <template v-if="roleGroups.length">
+              <label
+                for="new-page-role-group"
+                class="mb-1 block text-xs font-medium text-gray-700"
+                >Shown to</label
+              >
+              <select
+                id="new-page-role-group"
+                v-model="newPageRoleGroupId"
+                class="mb-3 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-gray-900 focus:outline-none focus:ring-1 focus:ring-gray-900"
+              >
+                <option value="">Everyone (normal page)</option>
+                <optgroup label="Role group">
+                  <option v-for="g in roleGroups" :key="g.id" :value="g.id">
+                    {{ g.name }}
+                  </option>
+                </optgroup>
+              </select>
+            </template>
             <select
               v-model="newPageType"
               class="mb-3 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-gray-900 focus:outline-none focus:ring-1 focus:ring-gray-900"
@@ -1072,24 +1375,20 @@ function handleModalKeydown(e: KeyboardEvent) {
               <option value="" disabled>Select a page type…</option>
               <option :value="NEW_PAGE_TYPE">New page</option>
               <optgroup
-                v-for="group in PAGE_TYPE_GROUPS"
+                v-for="group in PAGE_TYPE_GROUPS_ALL"
                 :key="group"
                 :label="group"
               >
                 <option
-                  v-for="opt in PAGE_TYPE_OPTIONS.filter(
+                  v-for="opt in PAGE_TYPE_OPTIONS_ALL.filter(
                     (o) => o.group === group
                   )"
                   :key="opt.slug"
                   :value="opt.slug"
-                  :disabled="pages.some((p) => p.id === opt.slug)"
+                  :disabled="pageKeyTaken(opt.slug)"
                 >
                   {{ opt.name
-                  }}{{
-                    pages.some((p) => p.id === opt.slug)
-                      ? ' (already created)'
-                      : ''
-                  }}
+                  }}{{ pageKeyTaken(opt.slug) ? ' (already created)' : '' }}
                 </option>
               </optgroup>
             </select>
@@ -1103,7 +1402,36 @@ function handleModalKeydown(e: KeyboardEvent) {
               @input="newPageError = ''"
             />
             <!-- Slug preview -->
-            <p v-if="selectedPreset" class="mt-1.5 text-xs text-gray-400">
+            <p
+              v-if="
+                newPageRoleGroupId !== '' &&
+                (selectedPreset || (isCustomPage && newPageName.trim()))
+              "
+              class="mt-1.5 text-xs text-gray-400"
+            >
+              <template
+                v-if="
+                  pages.some(
+                    (p) =>
+                      p.id === (selectedPreset?.slug ?? toSlug(newPageName))
+                  )
+                "
+              >
+                Starts as a copy of
+                {{ selectedPreset?.name ?? newPageName.trim() }}.
+              </template>
+              Once published, members of
+              {{ roleGroupName(Number(newPageRoleGroupId)) }} see it at
+              <span class="font-mono text-gray-600"
+                >/{{
+                  selectedPreset?.slug === 'home'
+                    ? ''
+                    : (selectedPreset?.slug ?? toSlug(newPageName))
+                }}</span
+              >
+              instead of the normal page.
+            </p>
+            <p v-else-if="selectedPreset" class="mt-1.5 text-xs text-gray-400">
               Slug:
               <span class="font-mono text-gray-600"
                 >/{{ selectedPreset.slug }}</span
