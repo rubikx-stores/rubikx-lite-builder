@@ -6958,6 +6958,7 @@ export interface Ru1FaqData {
   answerColor: string
   iconColor: string
   dividerColor: string
+  faqAlign: string
   faqs: Array<{ question: string; answer: string }>
   fontFamily: string
   titleFont: string
@@ -6984,6 +6985,7 @@ export const ru1FaqDefaults: Ru1FaqData = {
   answerColor: '#4b5563',
   iconColor: '#111827',
   dividerColor: '#e5e7eb',
+  faqAlign: 'left',
   faqs: [
     { question: 'What services do you provide?',           answer: 'We offer a range of solutions tailored to meet business needs, including consulting, development, design, and ongoing support services.' },
     { question: 'How can I get started with your services?', answer: 'You can get started by contacting our team through the inquiry form or scheduling a consultation. We will discuss your requirements and recommend the best solution.' },
@@ -7017,7 +7019,7 @@ export const ru1FaqFields: FieldConfig[] = [
   { key: '_h_subtitle', label: 'Subtitle', type: 'header' },
   { key: 'subtitleText',      label: 'Subtitle Text (before link)', type: 'textarea', placeholder: "Have a different question…" },
   { key: 'subtitleLinkText',  label: 'Subtitle Link Label',         type: 'text', placeholder: 'e.g. sending us an email' },
-  { key: 'subtitleLinkHref',  label: 'Subtitle Link URL',           type: 'url',  placeholder: 'https://...' },
+  { key: 'subtitleLinkHref',  label: 'Subtitle Link URL',           type: 'url',  placeholder: 'https://… or an email address' },
   { key: 'subtitleAfterLink', label: 'Subtitle Text (after link)',  type: 'textarea', placeholder: "and we'll get back to you…" },
   { key: 'subtitleColor',     label: 'Subtitle Text Colour',        type: 'color' },
   { key: 'subtitleLinkColor', label: 'Subtitle Link Colour',        type: 'color' },
@@ -7032,6 +7034,7 @@ export const ru1FaqFields: FieldConfig[] = [
   fontField('answerFont', 'Answer Font'),
   { key: 'iconColor',      label: 'Icon Colour (+/−)',    type: 'color' },
   { key: 'dividerColor',   label: 'Divider Line Colour',  type: 'color' },
+  { key: 'faqAlign',       label: 'FAQ Items Alignment',  type: 'align' },
 
   { key: '_h_faq_items', label: 'FAQ Items', type: 'header' },
   {
@@ -7173,7 +7176,7 @@ function isRichTextEmpty(html: string | undefined | null): boolean {
   return html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim().length === 0
 }
 
-function bannerRatioPercent(ratio: string): number {
+export function bannerRatioPercent(ratio: string): number {
   const [w, h] = ratio.split('/').map(Number)
   return w > 0 && h > 0 ? (h / w) * 100 : 100
 }
@@ -7192,7 +7195,11 @@ export function renderBanner(data: BannerData): string {
   const fluidRatio = ratioDelta > 0
     ? `clamp(${ratioPercent}%, calc(${ratioPercent}% + ${(ratioDelta / 70).toFixed(4)} * (90rem - 100vw)), ${mobileRatioPercent}%)`
     : `${ratioPercent}%`
-  const boxHeight = data.extraHeight ? `calc(${fluidRatio} + ${data.extraHeight}cm)` : fluidRatio
+  // extraHeight is an override, not an add-on: 0/unset keeps the responsive
+  // ratio-driven box above; a nonzero value replaces it with a fixed height
+  // in cm (same screen size everywhere, no fluid scaling) — mirrors how
+  // Ru7-Hero-Category-Collection's cardHeight overrides its cardAspectRatio.
+  const boxHeight = data.extraHeight ? `${data.extraHeight}cm` : fluidRatio
 
   const sectionStyle = [
     fontCss(undefined, data.fontFamily),
@@ -7998,6 +8005,15 @@ export function renderRu10ShopByCategory(data: Ru10ShopByCategoryData): string {
 </section>`
 }
 
+// Ru1-FAQ subtitle link target: a plain email address ("support@acme.com")
+// gets mailto: added so clicking it opens the visitor's mail app instead of
+// being treated as a relative page path. Anything else (mailto:…, https://…,
+// /contact, #) is returned unchanged.
+function ru1FaqLinkHref(raw: string | undefined): string {
+  const v = (raw ?? '').trim()
+  return /^[^\s@\/:]+@[^\s@\/:]+\.[^\s@\/:]+$/.test(v) ? `mailto:${v}` : v
+}
+
 export function renderRu1Faq(data: Ru1FaqData): string {
   const weightMap: Record<string, string> = { Normal: '400', Medium: '500', Semibold: '600', Bold: '700', Extrabold: '800' }
   const fontWeight = weightMap[data.titleWeight] ?? '600'
@@ -8012,29 +8028,28 @@ export function renderRu1Faq(data: Ru1FaqData): string {
 .ru1-faq-d .ru1-faq-icon::after{content:'+';}
 .ru1-faq-d[open] .ru1-faq-icon::after{content:'\\2212';}
 </style>`
+  const faqAlign = data.faqAlign || 'left'
   const faqItems = (data.faqs ?? []).map((faq, faqIdx) => `
     <details class="ru1-faq-item ru1-faq-d" style="border-top:1px solid ${data.dividerColor};padding:1.5rem 0;">
-      <summary style="display:flex;width:100%;align-items:flex-start;justify-content:space-between;text-align:left;cursor:pointer;padding:0;">
-        <span data-field-key="question" data-list-key="faqs" data-list-index="${faqIdx}" style="font-size:1rem;font-weight:600;line-height:1.75;color:${data.questionColor};${fontCss(data.questionFont, data.fontFamily)}">${faq.question}</span>
+      <summary style="display:flex;width:100%;align-items:flex-start;justify-content:space-between;cursor:pointer;padding:0;">
+        <span data-field-key="question" data-list-key="faqs" data-list-index="${faqIdx}" style="flex:1;font-size:1rem;font-weight:600;line-height:1.75;color:${data.questionColor};text-align:${faqAlign};${fontCss(data.questionFont, data.fontFamily)}">${faq.question}</span>
         <span style="margin-left:1.5rem;display:flex;height:1.75rem;align-items:center;flex-shrink:0;">
           <span class="ru1-faq-icon" style="font-size:1.375rem;font-weight:300;color:${data.iconColor};line-height:1;user-select:none;"></span>
         </span>
       </summary>
       <div class="ru1-faq-ans" style="margin-top:0.5rem;padding-right:3rem;">
-        <p data-field-key="answer" data-list-key="faqs" data-list-index="${faqIdx}" style="font-size:1rem;line-height:1.75;color:${data.answerColor};margin:0;${fontCss(data.answerFont, data.fontFamily)}">${faq.answer}</p>
+        <p data-field-key="answer" data-list-key="faqs" data-list-index="${faqIdx}" style="font-size:1rem;line-height:1.75;color:${data.answerColor};margin:0;text-align:${faqAlign};${fontCss(data.answerFont, data.fontFamily)}">${faq.answer}</p>
       </div>
     </details>`).join('\n')
 
   return `<section data-component-title="Ru1-FAQ" data-component-props="${encodeURIComponent(JSON.stringify(data))}" style="background:${data.sectionBgColor};padding:6rem 0;${fontCss(undefined, data.fontFamily)}">
-  <div style="margin:0 auto;max-width:80rem;padding:0 2rem;">
-    <div style="margin:0 auto;max-width:56rem;">
+  <div style="max-width:100rem;margin:0 auto;padding:min(4rem,10vw) min(2rem,6vw);box-sizing:border-box;width:100%;">
       <h2 style="font-size:min(2.5rem,7vw);font-weight:${fontWeight};letter-spacing:-0.025em;color:${data.titleColor};text-align:${data.titleAlign};margin:0 0 1.5rem;${fontCss(data.titleFont, data.fontFamily)}">${data.title}</h2>
-      <p style="font-size:1rem;line-height:1.75;font-weight:${subtitleWeight};color:${data.subtitleColor};text-align:${data.subtitleAlign};margin:0 0 4rem;${fontCss(data.subtitleFont, data.fontFamily)}">${data.subtitleText} <a href="${data.subtitleLinkHref}" style="font-weight:600;color:${data.subtitleLinkColor};text-decoration:none;" onmouseover="this.style.opacity='0.75'" onmouseout="this.style.opacity='1'">${data.subtitleLinkText}</a> ${data.subtitleAfterLink}</p>
+      <p style="font-size:1rem;line-height:1.75;font-weight:${subtitleWeight};color:${data.subtitleColor};text-align:${data.subtitleAlign};margin:0 0 4rem;${fontCss(data.subtitleFont, data.fontFamily)}">${data.subtitleText} <a href="${ru1FaqLinkHref(data.subtitleLinkHref)}" style="font-weight:600;color:${data.subtitleLinkColor};text-decoration:none;" onmouseover="this.style.opacity='0.75'" onmouseout="this.style.opacity='1'">${data.subtitleLinkText}</a> ${data.subtitleAfterLink}</p>
       ${faqStyle}
       <div data-rubikx-component="FaqAccordion" data-on-mount="loadFaqAccordion" style="border-bottom:1px solid ${data.dividerColor};">
         ${faqItems}
       </div>
-    </div>
   </div>
 </section>`
 }
