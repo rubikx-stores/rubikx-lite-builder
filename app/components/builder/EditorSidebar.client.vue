@@ -14,6 +14,7 @@ import CategoryPickerField from './CategoryPickerField.client.vue'
 import ImageFocalPointField from './ImageFocalPointField.client.vue'
 import { fetchLogoGroupsCached } from '~/composables/logoGroups/fetchLogoGroupsCached'
 import { fontCss } from '~/composables/editor/fontFields'
+import { bannerRatioPercent } from '~/composables/layouts/components'
 
 const selectedCompanyId = useState<number | null>('selectedCompanyId')
 
@@ -373,8 +374,37 @@ const ru7CardHeightDisplay = computed(() => {
   return Math.round(RU7_CARD_HEIGHT_BASELINE_WIDTH * ((h || 5) / (w || 4)))
 })
 
+// Ru1-Banner: same "standard height until nudged" idea as Ru7 above, but for
+// Extra Height / Aspect Ratio (see bannerRatioPercent/renderBanner) — Extra
+// Height is an override (0 = responsive ratio-driven box), so the sidebar
+// shows the ratio's own height in cm instead of a bare "0" until the admin
+// nudges it. Ru1-Banner renders full-bleed (no max-width), so there's no
+// single true width to convert a ratio into cm — 1440px is an assumed
+// typical desktop width (matches the ~90rem max-width convention used
+// elsewhere in this codebase) purely so the stepper has a sensible number to
+// show, same idea as RU7_CARD_HEIGHT_BASELINE_WIDTH above.
+const RU1_BANNER_HEIGHT_BASELINE_WIDTH = 1440
+const PX_PER_CM = 96 / 2.54
+const ru1BannerExtraHeightDisplay = computed(() => {
+  const stored = Number(blockData.value?.extraHeight ?? 0)
+  if (stored > 0) return stored
+  const percent = bannerRatioPercent(String(blockData.value?.aspectRatio ?? '3.49/1'))
+  return Math.round((RU1_BANNER_HEIGHT_BASELINE_WIDTH * (percent / 100) / PX_PER_CM) * 2) / 2
+})
+
 async function onSelectField(fieldKey: string, value: string | number) {
   await updateBlockField(fieldKey, value)
+  // Ru1-Banner: Extra Height is meant to always track whichever Aspect Ratio
+  // is picked (see ru1BannerExtraHeightDisplay above) — if a previous nudge
+  // already turned it into a fixed override, leaving it alone here would pin
+  // the box to that old ratio's height instead of following the new one, so
+  // every ratio change re-syncs it to the new ratio's own height. A further
+  // +/- nudge afterwards still overrides it again, same as before.
+  if (fieldKey === 'aspectRatio' && selectedBlockTitle.value === 'Ru1-Banner') {
+    const percent = bannerRatioPercent(String(value))
+    const cm = Math.round((RU1_BANNER_HEIGHT_BASELINE_WIDTH * (percent / 100) / PX_PER_CM) * 2) / 2
+    await updateBlockField('extraHeight', cm)
+  }
   // When gallery layout changes, the block re-renders with new carousel HTML.
   // Re-run hydration — the fresh element has no data-hydrated so it gets wired.
   if (fieldKey === 'galleryLayout') {
@@ -1254,7 +1284,26 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <div v-if="field.type === 'number'" class="mb-2.5">
+            <!-- Ru1-Banner Extra Height: same idea as Ru7's Card Height above,
+                 but for Extra Height / Aspect Ratio (an override — see
+                 ru1BannerExtraHeightDisplay) -->
+            <div v-else-if="field.key === 'extraHeight' && selectedBlockTitle === 'Ru1-Banner'" class="mb-2.5">
+              <label class="block text-base font-semibold text-gray-800 mb-1.5">{{ field.label }}</label>
+              <div class="flex items-center gap-1 w-full">
+                <button type="button"
+                  class="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors text-xl font-medium cursor-pointer shrink-0"
+                  @click="updateBlockField('extraHeight', Math.max(0, ru1BannerExtraHeightDisplay - (field.step ?? 1)))">−</button>
+                <input type="number" :value="ru1BannerExtraHeightDisplay"
+                  class="flex-1 text-center border border-gray-300 rounded-lg py-1.5 text-base text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400"
+                  @input="debouncedUpdateBlockField('extraHeight', Number(($event.target as HTMLInputElement).value))" />
+                <span class="text-sm text-gray-500 font-semibold">{{ field.unit ?? 'px' }}</span>
+                <button type="button"
+                  class="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors text-xl font-medium cursor-pointer shrink-0"
+                  @click="updateBlockField('extraHeight', ru1BannerExtraHeightDisplay + (field.step ?? 1))">+</button>
+              </div>
+            </div>
+
+            <div v-if="field.type === 'number' && !(field.key === 'cardHeight' && selectedBlockTitle === 'Ru7-Hero-Category-Collection') && !(field.key === 'extraHeight' && selectedBlockTitle === 'Ru1-Banner')" class="mb-2.5">
               <label class="block text-sm font-semibold text-gray-600 mb-1">{{ field.label }}</label>
               <div class="flex items-center gap-1 w-full">
                 <button type="button"
