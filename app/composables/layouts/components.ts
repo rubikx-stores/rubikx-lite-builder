@@ -323,6 +323,7 @@ export const megaMenuHeaderFields: FieldConfig[] = [
   { key: '_h_font', label: 'Font', type: 'header' },
   fontField('fontFamily', 'Font Family'),
 
+  { key: '_h_branding', label: 'Branding', type: 'header' },
   { key: 'logoUrl',         label: 'Logo Image',           type: 'image',
     placeholder: 'https://example.com/logo.png', noAspectRatio: true       },
   { key: 'logoText',        label: 'Brand Name',           type: 'text',
@@ -337,6 +338,7 @@ export const megaMenuHeaderFields: FieldConfig[] = [
     options: ['400', '500', '600', '700', '800']                            },
   fontField('brandFont', 'Brand Font'),
 
+  { key: '_h_navigation', label: 'Navigation', type: 'header' },
   {
     key: 'navLinks', label: 'Nav Links', type: 'list',
     listFields: [
@@ -372,6 +374,7 @@ export const megaMenuHeaderFields: FieldConfig[] = [
     options: ['left', 'center', 'right']                                    },
   fontField('searchFont', 'Search Font'),
 
+  { key: '_h_buttons', label: 'Buttons', type: 'header' },
   {
     key: 'ctaButtons', label: 'CTA Buttons', type: 'list',
     listFields: [
@@ -392,6 +395,7 @@ export const megaMenuHeaderFields: FieldConfig[] = [
     placeholder: '6 — corner roundness for all CTA buttons'                },
   fontField('buttonFont', 'Button Font'),
 
+  { key: '_h_layout', label: 'Layout', type: 'header' },
   { key: 'bgColor',         label: 'Background Colour',     type: 'color'   },
   { key: 'paddingY',        label: 'Vertical Padding (px)', type: 'number',
     placeholder: '12'                                                       },
@@ -406,6 +410,8 @@ export function renderMegaMenuHeader(data: MegaMenuHeaderData): string {
   const navStyle = [
     `background:${data.bgColor}`,
     `color:${data.textColor}`,
+    `max-width:90rem`,
+    `margin:0 auto`,
     `padding:${data.paddingY}px ${data.paddingX}px`,
     data.showBottomBorder ? `border-bottom:1px solid ${data.bottomBorderColor}` : '',
   ].filter(Boolean).join(';')
@@ -804,6 +810,8 @@ export function renderRu3MegaHeader(data: Ru3MegaHeaderData): string {
     `box-sizing:border-box`,
     `background:${data.bgColor}`,
     `color:${data.textColor}`,
+    `max-width:90rem`,
+    `margin:0 auto`,
     `padding:${data.paddingY}px ${data.paddingX}px`,
     data.showBottomBorder ? `border-bottom:1px solid ${data.bottomBorderColor}` : '',
   ].filter(Boolean).join(';')
@@ -1246,6 +1254,8 @@ export function renderRu4Navbar(data: Ru4NavbarData): string {
     `box-sizing:border-box`,
     `background:${data.bgColor}`,
     `color:${data.textColor}`,
+    `max-width:90rem`,
+    `margin:0 auto`,
     `padding:${data.paddingY}px ${data.paddingX}px`,
     data.showBottomBorder ? `border-bottom:1px solid ${data.bottomBorderColor}` : '',
   ].filter(Boolean).join(';')
@@ -1572,6 +1582,7 @@ export const ru5DynamicNavbarFields: FieldConfig[] = [
   { key: '_h_font', label: 'Font', type: 'header' },
   fontField('fontFamily', 'Font Family'),
 
+  { key: '_h_branding', label: 'Branding', type: 'header' },
   { key: 'logoUrl',         label: 'Logo Image',           type: 'image',
     placeholder: 'https://example.com/logo.png', noAspectRatio: true       },
   { key: 'logoText',        label: 'Brand Name',           type: 'text',
@@ -1617,6 +1628,7 @@ export const ru5DynamicNavbarFields: FieldConfig[] = [
     placeholder: 'Search...'                                                 },
   fontField('searchFont', 'Search Font'),
 
+  { key: '_h_buttons', label: 'Buttons', type: 'header' },
   { key: 'showSignIn',   label: 'Show Sign In',       type: 'toggle' },
   { key: 'signInLabel',  label: 'Sign In Label',      type: 'text', placeholder: 'Sign in' },
   { key: 'signInUrl',    label: 'Sign In URL',        type: 'url',  placeholder: '/login' },
@@ -1639,6 +1651,7 @@ export const ru5DynamicNavbarFields: FieldConfig[] = [
   { key: 'showCart',    label: 'Show Cart Icon',  type: 'toggle' },
   { key: 'cartUrl',     label: 'Cart URL',        type: 'url'    },
 
+  { key: '_h_layout', label: 'Layout', type: 'header' },
   { key: 'bgColor',         label: 'Background Colour',       type: 'color'   },
   { key: 'paddingY',        label: 'Vertical Padding (px)',   type: 'number',
     placeholder: '16'                                                        },
@@ -2968,7 +2981,7 @@ export function renderRu6HamburgerNavbar(data: Ru6HamburgerNavbarData): string {
   return `<section data-component-title="Ru6-Hamburger-Navbar" data-headless-categories="true" data-component-props="${encodeURIComponent(JSON.stringify(data))}" style="${sectionStyle}background:${data.bgColor};">
 ${responsiveStyle}
 ${menuLinkHoverStyle}
-<nav data-ru6-navbar style="position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:1rem;padding:${data.paddingY}px ${data.paddingX}px;">
+<nav data-ru6-navbar style="position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:1rem;max-width:90rem;margin:0 auto;padding:${data.paddingY}px ${data.paddingX}px;">
   <div style="display:flex;align-items:center;justify-content:flex-start;gap:1rem;min-width:0;">
     ${hamburgerEl}
   </div>
@@ -7093,7 +7106,7 @@ export const bannerDefaults: BannerData = {
   textColor: '#000000',
   textAlign: 'center',
   overlayColor: '#000000',
-  overlayOpacity: 30,
+  overlayOpacity: 0,
   ctaText: '',
   ctaUrl: '',
   ctaBgColor: '#2563eb',
@@ -7122,7 +7135,7 @@ export const bannerFields: FieldConfig[] = [
 
   { key: '_h_overlay', label: 'Overlay', type: 'header' },
   { key: 'overlayColor', label: 'Overlay Color', type: 'color' },
-  { key: 'overlayOpacity', label: 'Overlay Opacity', type: 'number', unit: '%', step: 5, placeholder: '40' },
+  { key: 'overlayOpacity', label: 'Overlay Opacity', type: 'number', unit: '%', step: 5, placeholder: '0' },
 
   { key: '_h_text', label: 'Text', type: 'header' },
   { key: 'headline', label: 'Headline', type: 'text' },
@@ -8507,7 +8520,7 @@ export function renderRu3Faq(data: Ru3FaqData): string {
         return `<div style="position:relative;overflow:hidden;background:${data.bannerBgColor};${bannerAspect}min-height:${data.bannerHeight}px;box-sizing:border-box;">
     ${bannerImageHtml}
     <div style="position:absolute;inset:0;padding:min(2.5rem,6vw) 0;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;">
-      <div style="max-width:80rem;margin:0 auto;padding:0 min(2rem,6vw);display:flex;flex-direction:column;gap:0.75rem;align-items:${items};text-align:${textAlign};width:100%;box-sizing:border-box;">
+      <div style="max-width:100rem;margin:0 auto;padding:0 min(2rem,6vw);display:flex;flex-direction:column;gap:0.75rem;align-items:${items};text-align:${textAlign};width:100%;box-sizing:border-box;">
         <h1 style="font-size:min(2.5rem,8vw);font-weight:800;color:${data.bannerTitleColor};margin:0;line-height:1.15;${fontCss(data.bannerTitleFont, data.fontFamily)}">${data.bannerTitle}</h1>
       </div>
     </div>

@@ -251,6 +251,8 @@ export function renderRu1Navbar(data: Ru1NavbarData): string {
   const navStyle = [
     `background:${data.bgColor}`,
     `color:${data.textColor}`,
+    `max-width:90rem`,
+    `margin:0 auto`,
     `padding:0 ${data.paddingX}px`,
   ].filter(Boolean).join(';')
 
@@ -485,7 +487,7 @@ export const ru1HeroDefaults: Ru1HeroData = {
   textColor: '#000000',
   textAlign: 'center',
   overlayColor: '#000000',
-  overlayOpacity: 30,
+  overlayOpacity: 0,
   ctaText: '',
   ctaUrl: '',
   ctaBgColor: '#2563eb',
@@ -514,7 +516,7 @@ export const ru1HeroFields: FieldConfig[] = [
 
   { key: '_h_overlay', label: 'Overlay', type: 'header' },
   { key: 'overlayColor', label: 'Overlay Color', type: 'color' },
-  { key: 'overlayOpacity', label: 'Overlay Opacity', type: 'number', unit: '%', step: 5, placeholder: '40' },
+  { key: 'overlayOpacity', label: 'Overlay Opacity', type: 'number', unit: '%', step: 5, placeholder: '0' },
 
   { key: '_h_text', label: 'Text', type: 'header' },
   { key: 'headline', label: 'Headline', type: 'text' },
