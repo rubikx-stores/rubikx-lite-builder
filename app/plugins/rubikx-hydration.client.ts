@@ -3,6 +3,7 @@ import type {
   CategoryNode,
 } from '~/composables/categories/buildCategoryTree'
 import { icon } from '~/composables/useIconSvg'
+import { safeCurrencyColor } from '~/composables/useCurrencySelector'
 import { productImageSrc } from '~/composables/useProductImageSrc'
 import { fontCss } from '~/composables/editor/fontFields'
 import { fetchLogoGroupsCached } from '~/composables/logoGroups/fetchLogoGroupsCached'
@@ -946,7 +947,7 @@ function injectCurrencySelectorMarkers() {
     const marker = document.createElement('span')
     marker.setAttribute('data-rubikx-component', 'CurrencySelector')
     marker.setAttribute('data-on-mount', 'loadCurrencySelector')
-    marker.setAttribute('data-text-color', props.currencySelectorColor || props.textColor || '#111827')
+    marker.setAttribute('data-text-color', safeCurrencyColor(props.currencySelectorColor, props.textColor))
     marker.style.cssText = 'display:none;align-items:center;flex-shrink:0;'
     cart.parentElement.insertBefore(marker, cart)
   })
@@ -960,7 +961,7 @@ function _buildCurrencySelect(
   options: Array<{ id: number | string, label: string }>,
   selectedId: number | null,
 ): HTMLSelectElement {
-  const color = el.dataset.textColor || '#111827'
+  const color = safeCurrencyColor(el.dataset.textColor)
   const select = document.createElement('select')
   select.setAttribute('aria-label', 'Currency')
   select.style.cssText = `cursor:pointer;border:0;background:transparent;color:${color};font-size:0.875rem;font-weight:500;padding:0.25rem 1.5rem 0.25rem 0.5rem;`
@@ -982,7 +983,10 @@ function _showCurrencyPreview(el: HTMLElement, reason: string) {
   el.innerHTML = ''
   const select = _buildCurrencySelect(el, [{ id: '', label: 'Currency' }], null)
   select.disabled = true
-  select.title = `Currency selector preview: ${reason}`
+  // No title attribute: the canvas HTML is saved as-is, and a tooltip with
+  // the builder's error would then show on the live store. The reason is in
+  // the console warning instead.
+  select.dataset.preview = reason
   el.appendChild(select)
   el.style.display = 'inline-flex'
 }
@@ -991,6 +995,8 @@ async function loadCurrencySelector(el: HTMLElement, companyId?: number) {
   _currencyWired.set(el, companyId)
   const inBuilder = !!document.getElementById('page-builder-wrapper')
   const fail = (reason: string) => {
+    // Forget this attempt so the next hydrateComponents() pass retries.
+    _currencyWired.delete(el)
     console.warn(`[CurrencySelector] ${reason}`, { companyId })
     if (inBuilder) _showCurrencyPreview(el, reason)
     else el.style.display = 'none'
@@ -1020,11 +1026,9 @@ async function loadCurrencySelector(el: HTMLElement, companyId?: number) {
     res.currencies.map(c => ({ id: c.id, label: `${c.name} ${c.symbol}` })),
     res.selectedId,
   )
-  select.addEventListener('change', () => {
-    document.cookie = `rbx_currency=${encodeURIComponent(select.value)};path=/;max-age=31536000;samesite=lax`
-    // The live store re-prices on load; the builder canvas must not reload.
-    if (!inBuilder) window.location.reload()
-  })
+  // No change handler: switching (rbx_currency cookie, cart clearing, reload)
+  // belongs to the storefront's mountCmsCurrencySelector. In the builder the
+  // select only previews the real options.
   el.innerHTML = ''
   el.appendChild(select)
   el.style.display = 'inline-flex'
