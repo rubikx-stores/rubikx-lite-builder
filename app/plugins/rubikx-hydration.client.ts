@@ -955,41 +955,79 @@ function injectCurrencySelectorMarkers() {
 // load. Keyed by company: the plugin's first pass has no companyId, the
 // builder's later pass does, and that one must still run.
 const _currencyWired = new WeakMap<HTMLElement, number | undefined>()
+function _buildCurrencySelect(
+  el: HTMLElement,
+  options: Array<{ id: number | string, label: string }>,
+  selectedId: number | null,
+): HTMLSelectElement {
+  const color = el.dataset.textColor || '#111827'
+  const select = document.createElement('select')
+  select.setAttribute('aria-label', 'Currency')
+  select.style.cssText = `cursor:pointer;border:0;background:transparent;color:${color};font-size:0.875rem;font-weight:500;padding:0.25rem 1.5rem 0.25rem 0.5rem;`
+  options.forEach((o) => {
+    const opt = document.createElement('option')
+    opt.value = String(o.id)
+    opt.textContent = o.label
+    if (selectedId !== null && Number(o.id) === selectedId) opt.selected = true
+    select.appendChild(opt)
+  })
+  return select
+}
+// In the builder canvas the selector is always shown so the designer can see
+// where it sits (same idea as the BalanceBadges static preview). When the
+// store's currencies can't be loaded it shows a disabled preview instead.
+// The storefront (rubikx-lite mountCmsCurrencySelector) keeps the marker
+// hidden until it has rebuilt the options from headlessCurrencyIds.
+function _showCurrencyPreview(el: HTMLElement, reason: string) {
+  el.innerHTML = ''
+  const select = _buildCurrencySelect(el, [{ id: '', label: 'Currency' }], null)
+  select.disabled = true
+  select.title = `Currency selector preview: ${reason}`
+  el.appendChild(select)
+  el.style.display = 'inline-flex'
+}
 async function loadCurrencySelector(el: HTMLElement, companyId?: number) {
   if (_currencyWired.has(el) && _currencyWired.get(el) === companyId) return
   _currencyWired.set(el, companyId)
-  el.innerHTML = ''
-  try {
-    const res = await $fetch<{
-      enabled: boolean
-      selectedId: number | null
-      currencies: Array<{ id: number, name: string, symbol: string }>
-    }>('/api/currencies', { query: companyId ? { companyId } : {} })
-    if (_currencyWired.get(el) !== companyId) return
-    el.innerHTML = ''
-    if (!res.enabled || !res.currencies.length) { el.style.display = 'none'; return }
-    const inBuilder = !!document.getElementById('page-builder-wrapper')
-    const color = el.dataset.textColor || '#111827'
-    const select = document.createElement('select')
-    select.setAttribute('aria-label', 'Currency')
-    select.style.cssText = `cursor:pointer;border:0;background:transparent;color:${color};font-size:0.875rem;font-weight:500;padding:0.25rem 1.5rem 0.25rem 0.5rem;`
-    res.currencies.forEach((c) => {
-      const opt = document.createElement('option')
-      opt.value = String(c.id)
-      opt.textContent = `${c.name} ${c.symbol}`
-      if (c.id === res.selectedId) opt.selected = true
-      select.appendChild(opt)
-    })
-    select.addEventListener('change', () => {
-      document.cookie = `rbx_currency=${encodeURIComponent(select.value)};path=/;max-age=31536000;samesite=lax`
-      // The live store re-prices on load; the builder canvas must not reload.
-      if (!inBuilder) window.location.reload()
-    })
-    el.appendChild(select)
-    el.style.display = 'inline-flex'
-  } catch {
-    el.style.display = 'none'
+  const inBuilder = !!document.getElementById('page-builder-wrapper')
+  const fail = (reason: string) => {
+    console.warn(`[CurrencySelector] ${reason}`, { companyId })
+    if (inBuilder) _showCurrencyPreview(el, reason)
+    else el.style.display = 'none'
   }
+  if (inBuilder && !el.querySelector('select')) _showCurrencyPreview(el, 'loading currencies')
+  let res: {
+    enabled: boolean
+    selectedId: number | null
+    currencies: Array<{ id: number, name: string, symbol: string }>
+    reason?: string
+  }
+  try {
+    res = await $fetch('/api/currencies', { query: companyId ? { companyId } : {} })
+  } catch (err: any) {
+    if (_currencyWired.get(el) !== companyId) return
+    fail(`/api/currencies failed (${err?.statusCode ?? err?.status ?? '?'}): ${err?.data?.message ?? err?.message ?? err}`)
+    return
+  }
+  // A newer call (different company) superseded this one.
+  if (_currencyWired.get(el) !== companyId) return
+  if (!res?.enabled || !res.currencies?.length) {
+    fail(res?.reason ?? 'no headlessCurrencyIds for this company')
+    return
+  }
+  const select = _buildCurrencySelect(
+    el,
+    res.currencies.map(c => ({ id: c.id, label: `${c.name} ${c.symbol}` })),
+    res.selectedId,
+  )
+  select.addEventListener('change', () => {
+    document.cookie = `rbx_currency=${encodeURIComponent(select.value)};path=/;max-age=31536000;samesite=lax`
+    // The live store re-prices on load; the builder canvas must not reload.
+    if (!inBuilder) window.location.reload()
+  })
+  el.innerHTML = ''
+  el.appendChild(select)
+  el.style.display = 'inline-flex'
 }
 function loadMobileNav(el: HTMLElement) {
   if (el.dataset.hydrated === 'true') return
