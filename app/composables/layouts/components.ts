@@ -5,6 +5,8 @@ import { icon } from '../useIconSvg'
 import { fontField, fontCss } from '../editor/fontFields'
 import { balanceBadgesDefaults, balanceBadgesFields, renderBalanceBadges } from '../useBalanceBadges'
 import type { BalanceBadgesData } from '../useBalanceBadges'
+import { currencySelectorDefaults, currencySelectorFields, renderCurrencySelector } from '../useCurrencySelector'
+import type { CurrencySelectorData } from '../useCurrencySelector'
 import type { Product } from '../themes/themes-data'
 import type { CategoryOverride } from '../categories/categoryOverrides'
 import { visibleOverrideRoots } from '../categories/categoryOverrides'
@@ -208,7 +210,7 @@ export interface CtaButton {
   borderColor: string
 }
 
-export interface MegaMenuHeaderData extends BalanceBadgesData {
+export interface MegaMenuHeaderData extends BalanceBadgesData, CurrencySelectorData {
   logoUrl: string
   logoText: string
   logoWidth: number
@@ -296,6 +298,7 @@ export const megaMenuHeaderDefaults: MegaMenuHeaderData = {
   buttonsAlign: 'right',
   showCart: true,
   ...balanceBadgesDefaults,
+  ...currencySelectorDefaults,
   cartUrl: '/cart',
   showSignIn: false,
   signInUrl: '/login',
@@ -387,6 +390,7 @@ export const megaMenuHeaderFields: FieldConfig[] = [
     options: ['left', 'center', 'right']                                    },
   { key: 'showCart',    label: 'Show Cart Icon',  type: 'toggle' },
   ...balanceBadgesFields,
+  ...currencySelectorFields,
   { key: 'cartUrl',     label: 'Cart URL',        type: 'url'    },
   { key: 'buttonBorderRadius', label: 'Button Radius (px)', type: 'number',
     placeholder: '6 — corner roundness for all CTA buttons'                },
@@ -509,7 +513,7 @@ export function renderMegaMenuHeader(data: MegaMenuHeaderData): string {
       }).join('')
     : ''
   const buttonsEl = (signInEl || cartEl || ctaEl || balanceEl)
-    ? `<div style="display:flex;align-items:center;gap:1rem;">${signInEl}${ctaEl}${balanceEl}${cartEl}</div>`
+    ? `<div style="display:flex;align-items:center;gap:1rem;">${signInEl}${ctaEl}${renderCurrencySelector(data)}${balanceEl}${cartEl}</div>`
     : ''
 
   const lowerJustifyMap: Record<string, string> = {
@@ -627,7 +631,7 @@ ${megaScript}</section>`
 export interface OverflowLink { label: string; href: string; newTab?: boolean }
 export interface Ru3NavLink { label: string; href: string; showDropdown: boolean; categoryFilter?: string; newTab?: boolean; position?: 'Before Categories' | 'After Categories' }
 
-export interface Ru3MegaHeaderData extends BalanceBadgesData {
+export interface Ru3MegaHeaderData extends BalanceBadgesData, CurrencySelectorData {
   logoUrl: string
   logoText: string
   logoWidth: number
@@ -703,6 +707,7 @@ export const ru3MegaHeaderDefaults: Ru3MegaHeaderData = {
   cartUrl: '/cart',
   showCart: true,
   ...balanceBadgesDefaults,
+  ...currencySelectorDefaults,
   accountUrl: '/login',
   showAccount: true,
   accountGuestLabel: 'Guest',
@@ -779,6 +784,7 @@ export const ru3MegaHeaderFields: FieldConfig[] = [
   { key: 'cartUrl',      label: 'Cart URL',           type: 'url'    },
   { key: 'showCart',     label: 'Show Cart Icon',     type: 'toggle' },
   ...balanceBadgesFields,
+  ...currencySelectorFields,
   { key: 'accountUrl',   label: 'Login URL',          type: 'url'    },
   { key: 'showAccount',  label: 'Show Account Icon',  type: 'toggle' },
   { key: 'accountGuestLabel',    label: 'Account Dropdown: Guest Label',    type: 'text', placeholder: 'Guest'    },
@@ -1048,7 +1054,7 @@ export function renderRu3MegaHeader(data: Ru3MegaHeaderData): string {
   <div data-nav-desktop="true" style="width:100%;${isCenterLinks ? 'display:grid;grid-template-columns:1fr minmax(0,auto) 1fr;' : 'display:flex;'}align-items:center;gap:3rem;">
     <div style="display:flex;align-items:center;flex-shrink:0;${isCenterLinks ? 'justify-self:start;' : ''}">${logoEl}</div>
     <nav data-rubikx-component="MainNavRow" data-on-mount="loadNavOverflow" style="display:flex;align-items:center;justify-content:${isCenterLinks ? 'center' : navLinksJustify};gap:2rem;min-width:0;${isCenterLinks ? '' : 'flex:1;'}">${linksHtml}${overflowHtml}${dynamicPlaceholder}${dynamicCategoriesRowEl}${navLinksHtmlAfter}</nav>
-    <div style="display:flex;align-items:center;justify-content:flex-end;gap:2.5rem;flex-shrink:0;${isCenterLinks ? 'justify-self:end;' : ''}">${searchEl}${balanceEl}${cartEl}${accountEl}</div>
+    <div style="display:flex;align-items:center;justify-content:flex-end;gap:2.5rem;flex-shrink:0;${isCenterLinks ? 'justify-self:end;' : ''}">${searchEl}${renderCurrencySelector(data)}${balanceEl}${cartEl}${accountEl}</div>
   </div>
   <div data-ru3-search-bar style="display:none;border-top:1px solid ${data.bottomBorderColor};">
     <div style="max-width:${data.searchBarWidth}px;margin:0 auto;width:100%;padding:0.75rem ${data.paddingX}px;">
@@ -1065,7 +1071,7 @@ export function renderRu3MegaHeader(data: Ru3MegaHeaderData): string {
 
 export interface Ru4NavLink { label: string; url: string; visible?: boolean; newTab?: boolean; position?: 'Before Categories' | 'After Categories' }
 
-export interface Ru4NavbarData extends BalanceBadgesData {
+export interface Ru4NavbarData extends BalanceBadgesData, CurrencySelectorData {
   logoUrl: string
   logoText: string
   logoWidth: number
@@ -1160,6 +1166,7 @@ export const ru4NavbarDefaults: Ru4NavbarData = {
 
   showCart: true,
   ...balanceBadgesDefaults,
+  ...currencySelectorDefaults,
   cartUrl: '/cart',
   cartColor: '#111827',
 
@@ -1226,6 +1233,7 @@ export const ru4NavbarFields: FieldConfig[] = [
   { key: '_h_cart', label: 'Cart', type: 'header' },
   { key: 'showCart', label: 'Show Cart Icon', type: 'toggle' },
   ...balanceBadgesFields,
+  ...currencySelectorFields,
   { key: 'cartUrl', label: 'Cart URL', type: 'url' },
   { key: 'cartColor', label: 'Cart Icon Colour', type: 'color' },
 
@@ -1322,7 +1330,7 @@ export function renderRu4Navbar(data: Ru4NavbarData): string {
     ? `<span data-rubikx-component="CartBadge" data-on-mount="loadCartCount" data-cart-url="${data.cartUrl}" data-text-color="${data.cartColor}" style="position:relative;display:inline-flex;flex-shrink:0;"><a href="${data.cartUrl}" style="color:${data.cartColor};display:inline-flex;">${icon('shoppingCart', { size: 20 })}</a></span>`
     : ''
 
-  const rightClusterEl = `<div style="display:flex;align-items:center;justify-content:flex-end;gap:1.5rem;flex-shrink:0;">${authLinksEl}${authStateEl}${searchToggleEl}${balanceEl}${cartEl}</div>`
+  const rightClusterEl = `<div style="display:flex;align-items:center;justify-content:flex-end;gap:1.5rem;flex-shrink:0;">${authLinksEl}${authStateEl}${searchToggleEl}${renderCurrencySelector(data)}${balanceEl}${cartEl}</div>`
 
   const mobileDrawerLinks = visibleNavLinks.map(l =>
     `<a href="${l.url}" style="display:block;padding:0.75rem 0;font-size:1.125rem;font-weight:500;color:${data.textColor};text-decoration:none;border-bottom:1px solid rgba(255,255,255,0.15);"${l.newTab ? ' target="_blank" rel="noopener noreferrer"' : ''}>${l.label}</a>`
@@ -1444,7 +1452,7 @@ export interface Ru5LogoNavLink {
   position?: 'Before Categories' | 'After Categories'
 }
 
-export interface Ru5DynamicNavbarData {
+export interface Ru5DynamicNavbarData extends CurrencySelectorData {
   logoUrl: string
   logoText: string
   logoWidth: number
@@ -1519,6 +1527,7 @@ export interface Ru5DynamicNavbarData {
 }
 
 export const ru5DynamicNavbarDefaults: Ru5DynamicNavbarData = {
+  ...currencySelectorDefaults,
   logoUrl: '',
   logoText: 'Brand',
   logoWidth: 140,
@@ -1569,6 +1578,7 @@ export const ru5DynamicNavbarDefaults: Ru5DynamicNavbarData = {
 }
 
 export const ru5DynamicNavbarFields: FieldConfig[] = [
+  ...currencySelectorFields,
   { key: '_h_font', label: 'Font', type: 'header' },
   fontField('fontFamily', 'Font Family'),
 
@@ -1946,7 +1956,7 @@ export function renderRu5DynamicNavbar(data: Ru5DynamicNavbarData): string {
       ${desktopItemsEl}
       ${desktopLogoLinksAfterEl}
     </div>
-    ${cartEl}
+    <div style="display:flex;align-items:center;gap:1.25rem;flex-shrink:0;">${renderCurrencySelector(data)}${cartEl}</div>
   </div>`
 
   const mobileBar = `<div data-ru5-mobile-bar style="align-items:center;justify-content:space-between;padding:0.75rem ${data.paddingX}px;${data.showBottomBorder ? `border-top:1px solid ${data.bottomBorderColor};` : ''}">
@@ -2098,7 +2108,7 @@ export interface Ru8NavLink {
   position?: 'Before Categories' | 'After Categories'
 }
 
-export interface Ru8NavbarData extends BalanceBadgesData {
+export interface Ru8NavbarData extends BalanceBadgesData, CurrencySelectorData {
   logoUrl: string
   logoText: string
   logoWidth: number
@@ -2221,6 +2231,7 @@ export const ru8NavbarDefaults: Ru8NavbarData = {
 
   showCart: true,
   ...balanceBadgesDefaults,
+  ...currencySelectorDefaults,
   cartUrl: '/cart',
   cartIconColor: '#ffffff',
   cartPosition: 'inline',
@@ -2308,6 +2319,7 @@ export const ru8NavbarFields: FieldConfig[] = [
   { key: '_h_cart', label: 'Cart', type: 'header' },
   { key: 'showCart', label: 'Show Cart Icon', type: 'toggle' },
   ...balanceBadgesFields,
+  ...currencySelectorFields,
   { key: 'cartUrl', label: 'Cart URL', type: 'url' },
   { key: 'cartIconColor', label: 'Cart Icon Colour', type: 'color' },
   { key: 'cartPosition', label: 'Cart Position', type: 'select', options: ['inline', 'below'],
@@ -2367,7 +2379,7 @@ export function renderRu8Navbar(data: Ru8NavbarData): string {
   const cartInline = data.cartPosition !== 'below' ? cartEl : ''
   const cartBelow = data.cartPosition === 'below' ? cartEl : ''
 
-  const topBarButtonsEl = `<div style="display:flex;align-items:center;gap:0.75rem;flex-shrink:0;">${signInEl}${renderCtaButtons()}${balanceEl}${cartInline}</div>`
+  const topBarButtonsEl = `<div style="display:flex;align-items:center;gap:0.75rem;flex-shrink:0;">${signInEl}${renderCtaButtons()}${renderCurrencySelector(data)}${balanceEl}${cartInline}</div>`
 
   // Any navLinks entry with showDropdown gets its own narrow categories
   // dropdown scoped via data-category-filter — same CategoryNav/
@@ -2600,7 +2612,7 @@ ${responsiveStyle}
 // affecting every other navbar block that already uses it).
 
 
-export interface Ru6HamburgerNavbarData extends BalanceBadgesData {
+export interface Ru6HamburgerNavbarData extends BalanceBadgesData, CurrencySelectorData {
   fontFamily: string
 
   logoUrl: string
@@ -2670,6 +2682,7 @@ export const ru6HamburgerNavbarDefaults: Ru6HamburgerNavbarData = {
 
   showCart: true,
   ...balanceBadgesDefaults,
+  ...currencySelectorDefaults,
   cartUrl: '/cart',
   cartLabel: 'Cart',
 
@@ -2722,6 +2735,7 @@ export const ru6HamburgerNavbarFields: FieldConfig[] = [
   { key: '_h_cart', label: 'Cart', type: 'header' },
   { key: 'showCart', label: 'Show Cart', type: 'toggle' },
   ...balanceBadgesFields,
+  ...currencySelectorFields,
   { key: 'cartUrl', label: 'Cart URL', type: 'url', placeholder: '/cart' },
   { key: 'cartLabel', label: 'Cart Label', type: 'text', placeholder: 'Cart' },
 
@@ -2977,6 +2991,7 @@ ${menuLinkHoverStyle}
   </div>
   <div data-ru6-right style="display:flex;align-items:center;justify-content:flex-end;gap:1.25rem;min-width:0;">
     ${searchToggleEl}
+    ${renderCurrencySelector(data)}
     ${balanceEl}
     ${cartEl}
     ${profileEl}
@@ -2998,7 +3013,7 @@ ${menuLinkHoverStyle}
 // popup) — same icon-swap on the toggle button, different reveal.
 
 
-export interface Ru7NavbarData extends BalanceBadgesData {
+export interface Ru7NavbarData extends BalanceBadgesData, CurrencySelectorData {
   fontFamily: string
   logoFont: string
   linkFont: string
@@ -3090,6 +3105,7 @@ export const ru7NavbarDefaults: Ru7NavbarData = {
 
   showCart: true,
   ...balanceBadgesDefaults,
+  ...currencySelectorDefaults,
   cartUrl: '/cart',
   cartIconColor: '#111827',
   balancePosition: 'Main Bar',
@@ -3169,6 +3185,7 @@ export const ru7NavbarFields: FieldConfig[] = [
   { key: '_h_cart', label: 'Cart', type: 'header' },
   { key: 'showCart', label: 'Show Cart', type: 'toggle' },
   ...balanceBadgesFields,
+  ...currencySelectorFields,
   { key: 'balancePosition', label: 'Balance Badges Position', type: 'select',
     options: ['Main Bar', 'Top Bar'],
     placeholder: 'Main Bar = beside the cart icon; Top Bar = beside Sign In',
@@ -3466,7 +3483,7 @@ export function renderRu7Navbar(data: Ru7NavbarData): string {
   // [data-ru7-menu-toggle] keep working (they reorder siblings within this
   // same flex group).
   const logoZoneEl = `<div data-ru7-logo style="display:flex;align-items:center;min-width:0;">${logoEl}</div>`
-  const actionsEl = `<div data-ru7-actions style="display:flex;align-items:center;gap:1.75rem;min-width:0;">${hamburgerEl}${searchToggleEl}${searchCartDividerEl}${balanceInMainBar}${cartEl}</div>`
+  const actionsEl = `<div data-ru7-actions style="display:flex;align-items:center;gap:1.75rem;min-width:0;">${hamburgerEl}${searchToggleEl}${searchCartDividerEl}${renderCurrencySelector(data)}${balanceInMainBar}${cartEl}</div>`
 
   const cols: Record<'left' | 'center' | 'right', string[]> = { left: [], center: [], right: [] }
   const put = (zoneKey: string, el: string) => { if (el && zoneKey in cols) cols[zoneKey as 'left' | 'center' | 'right'].push(el) }

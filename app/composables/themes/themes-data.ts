@@ -3,6 +3,8 @@ import { fontField, fontCss } from '../editor/fontFields'
 import { icon } from '../useIconSvg'
 import { balanceBadgesDefaults, balanceBadgesFields, renderBalanceBadges } from '../useBalanceBadges'
 import type { BalanceBadgesData } from '../useBalanceBadges'
+import { currencySelectorDefaults, currencySelectorFields, renderCurrencySelector } from '../useCurrencySelector'
+import type { CurrencySelectorData } from '../useCurrencySelector'
 import { socialIconHtml } from '../useSocialIcons'
 import type { CategoryOverride } from '../categories/categoryOverrides'
 import {
@@ -31,7 +33,7 @@ const placeholderSvg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="htt
 
 export interface NavLink { label: string; url: string; visible?: boolean; newTab?: boolean; position?: 'Before Categories' | 'After Categories' }
 
-export interface Ru1NavbarData extends BalanceBadgesData {
+export interface Ru1NavbarData extends BalanceBadgesData, CurrencySelectorData {
   logoUrl: string
   brandName: string
   logoWidth: number
@@ -136,6 +138,7 @@ export const ru1NavbarDefaults: Ru1NavbarData = {
   contactUsUrl: '/contactus',
   showCart: true,
   ...balanceBadgesDefaults,
+  ...currencySelectorDefaults,
   cartUrl: '/cart',
   cartIconColor: '#111827',
   buttonsAlign: 'right',
@@ -224,6 +227,7 @@ export const ru1NavbarFields: FieldConfig[] = [
   { key: 'contactUsUrl', label: 'Contact Us URL', type: 'url' },
   { key: 'showCart', label: 'Show Cart Icon', type: 'toggle' },
   ...balanceBadgesFields,
+  ...currencySelectorFields,
   { key: 'cartUrl', label: 'Cart URL', type: 'url' },
   { key: 'cartIconColor', label: 'Cart Icon Colour', type: 'color' },
   { key: 'buttonsAlign', label: 'Buttons Position', type: 'select', options: ['left', 'center', 'right'] },
@@ -280,6 +284,7 @@ export function renderRu1Navbar(data: Ru1NavbarData): string {
   const buttonsArr = [
     data.showSignIn ? `<a href="${data.signInUrl}" data-auth-signin-btn="true" style="color:${btnAccent};font-size:0.875rem;text-decoration:none;border:1px solid ${btnBorderAccent};border-radius:${data.buttonBorderRadius}px;padding:0.375rem 1rem;display:inline-flex;align-items:center;background:${data.buttonBgColor};box-shadow:0 1px 2px 0 rgba(0,0,0,0.05);cursor:pointer;white-space:nowrap;flex-shrink:0;${fontCss(data.buttonFont, data.fontFamily)}">${data.signInLabel}</a>` : '',
     data.showContactUs ? `<a href="${data.contactUsUrl}" style="color:${btnAccent};font-size:0.875rem;text-decoration:none;border:1px solid ${btnBorderAccent};border-radius:${data.buttonBorderRadius}px;padding:0.375rem 1rem;display:inline-flex;align-items:center;background:${data.buttonBgColor};box-shadow:0 1px 2px 0 rgba(0,0,0,0.05);cursor:pointer;white-space:nowrap;flex-shrink:0;${fontCss(data.buttonFont, data.fontFamily)}">${data.contactUsLabel}</a>` : '',
+    renderCurrencySelector(data),
     renderBalanceBadges(data),
     data.showCart
       ? `<span data-rubikx-component="CartBadge" data-on-mount="loadCartCount" data-cart-url="${data.cartUrl}" data-text-color="${data.cartIconColor}" style="position:relative;display:inline-flex;flex-shrink:0;"><a href="${data.cartUrl}" style="color:${data.cartIconColor};display:inline-flex;">${icon('shoppingCart')}</a></span>`

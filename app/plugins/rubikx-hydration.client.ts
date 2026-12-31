@@ -932,6 +932,65 @@ async function loadAuthState(el: HTMLElement, companyId?: number) {
   }
 }
 
+// Headers saved before the currency option existed have no marker in their
+// stored HTML (saved blocks aren't re-rendered on load). Add one next to the
+// cart icon unless the block explicitly turned the option off.
+function injectCurrencySelectorMarkers() {
+  document.querySelectorAll<HTMLElement>('section[data-component-props]').forEach((sec) => {
+    if (sec.querySelector('[data-rubikx-component="CurrencySelector"]')) return
+    const cart = sec.querySelector<HTMLElement>('[data-rubikx-component="CartBadge"]')
+    if (!cart?.parentElement) return
+    let props: Record<string, any> = {}
+    try { props = JSON.parse(decodeURIComponent(sec.getAttribute('data-component-props') || '')) } catch {}
+    if (props.showCurrencySelector === false) return
+    const marker = document.createElement('span')
+    marker.setAttribute('data-rubikx-component', 'CurrencySelector')
+    marker.setAttribute('data-on-mount', 'loadCurrencySelector')
+    marker.setAttribute('data-text-color', props.currencySelectorColor || props.textColor || '#111827')
+    marker.style.cssText = 'display:none;align-items:center;flex-shrink:0;'
+    cart.parentElement.insertBefore(marker, cart)
+  })
+}
+// WeakMap (not a data- attribute) so HTML saved after hydration re-wires on
+// load. Keyed by company: the plugin's first pass has no companyId, the
+// builder's later pass does, and that one must still run.
+const _currencyWired = new WeakMap<HTMLElement, number | undefined>()
+async function loadCurrencySelector(el: HTMLElement, companyId?: number) {
+  if (_currencyWired.has(el) && _currencyWired.get(el) === companyId) return
+  _currencyWired.set(el, companyId)
+  el.innerHTML = ''
+  try {
+    const res = await $fetch<{
+      enabled: boolean
+      selectedId: number | null
+      currencies: Array<{ id: number, name: string, symbol: string }>
+    }>('/api/currencies', { query: companyId ? { companyId } : {} })
+    if (_currencyWired.get(el) !== companyId) return
+    el.innerHTML = ''
+    if (!res.enabled || !res.currencies.length) { el.style.display = 'none'; return }
+    const inBuilder = !!document.getElementById('page-builder-wrapper')
+    const color = el.dataset.textColor || '#111827'
+    const select = document.createElement('select')
+    select.setAttribute('aria-label', 'Currency')
+    select.style.cssText = `cursor:pointer;border:0;background:transparent;color:${color};font-size:0.875rem;font-weight:500;padding:0.25rem 1.5rem 0.25rem 0.5rem;`
+    res.currencies.forEach((c) => {
+      const opt = document.createElement('option')
+      opt.value = String(c.id)
+      opt.textContent = `${c.name} ${c.symbol}`
+      if (c.id === res.selectedId) opt.selected = true
+      select.appendChild(opt)
+    })
+    select.addEventListener('change', () => {
+      document.cookie = `rbx_currency=${encodeURIComponent(select.value)};path=/;max-age=31536000;samesite=lax`
+      // The live store re-prices on load; the builder canvas must not reload.
+      if (!inBuilder) window.location.reload()
+    })
+    el.appendChild(select)
+    el.style.display = 'inline-flex'
+  } catch {
+    el.style.display = 'none'
+  }
+}
 function loadMobileNav(el: HTMLElement) {
   if (el.dataset.hydrated === 'true') return
   el.dataset.hydrated = 'true'
@@ -1201,6 +1260,7 @@ const HANDLERS: Record<string, (el: HTMLElement, companyId?: number) => void> =
     loadSlider,
     loadCartCount,
     loadAuthState,
+    loadCurrencySelector,
     loadSearch,
     loadFaqAccordion,
     loadRu1FaqAccordion,
@@ -1363,6 +1423,7 @@ export function hydrateComponents(companyId?: number) {
 `
     document.head.appendChild(yt)
   }
+  injectCurrencySelectorMarkers()
   document
     .querySelectorAll<HTMLElement>('[data-rubikx-component]')
     .forEach((el) => hydrateElement(el, companyId))
@@ -1379,6 +1440,9 @@ export function hydrateComponents(companyId?: number) {
         mutation.addedNodes.forEach((node) => {
           if (node.nodeType !== 1) return
           const el = node as HTMLElement
+          // Late-arriving saved headers need their currency marker too; the
+          // inserted marker is itself picked up by this observer and hydrated.
+          if (el.querySelector?.('[data-rubikx-component="CartBadge"]')) injectCurrencySelectorMarkers()
           if (el.dataset?.rubikxComponent) hydrateElement(el, _lastCompanyId)
           el.querySelectorAll?.<HTMLElement>('[data-rubikx-component]').forEach(
             (child) => hydrateElement(child, _lastCompanyId)
