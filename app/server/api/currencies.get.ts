@@ -20,6 +20,11 @@ export default defineEventHandler(async (event) => {
   const companyId = companyIdParam ? Number(companyIdParam)
     : config.odooCompanyId ? Number(config.odooCompanyId)
     : undefined
+  // A non-numeric id would silently drop the company filter and return
+  // another company's currencies.
+  if (companyId !== undefined && !(Number.isInteger(companyId) && companyId > 0)) {
+    throw createError({ statusCode: 400, message: 'companyId must be a positive integer' })
+  }
   const token = getCookie(event, 'rb_auth_token') ?? config.odooGraphqlApiKey ?? ''
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -51,9 +56,12 @@ export default defineEventHandler(async (event) => {
     ?? json?.data?.ResCompany?.ResCompany
     ?? json?.data?.ResCompany
   const companies: any[] = Array.isArray(inner) ? inner : inner ? [inner] : []
-  // Without allowed_company_ids Odoo may return several companies; use the
-  // requested one when present.
-  const company = (companyId ? companies.find(c => Number(c?.id) === companyId) : undefined) ?? companies[0]
+  // Without allowed_company_ids Odoo may return several companies. When a
+  // company was requested, only that one counts: falling back to another
+  // company would show the wrong currencies.
+  const company = companyId
+    ? companies.find(c => Number(c?.id) === companyId)
+    : companies[0]
 
   const list: Array<{ id: number, name: string, symbol: string, position: string }> =
     Array.isArray(company?.headlessCurrencyIds)
@@ -67,7 +75,9 @@ export default defineEventHandler(async (event) => {
       selectedId: null,
       currencies: [],
       reason: !company
-        ? 'No company returned by Odoo'
+        ? companyId
+          ? `Company ${companyId} not returned by Odoo (no access with this token?)`
+          : 'No company returned by Odoo'
         : `Company ${company.id} has no headlessCurrencyIds${companyId ? '' : ' (no companyId given; pass ?companyId= or set ODOO_COMPANY_ID)'}`,
     }
   }

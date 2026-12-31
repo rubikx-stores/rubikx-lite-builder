@@ -28,14 +28,27 @@ export const currencySelectorFields: FieldConfig[] = [
   },
 ]
 
+// Same rule as rubikx-lite's safeCssColor: the value lands in an HTML
+// attribute that the storefront renders with v-html, so only plain colours
+// are allowed.
+const SAFE_CSS_COLOR_RE =
+  /^#[0-9a-fA-F]{3,8}$|^[a-z]+$|^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*[\d.]+)?\s*\)$/
+export function safeCurrencyColor(
+  ...candidates: Array<string | undefined>
+): string {
+  for (const c of candidates) if (c && SAFE_CSS_COLOR_RE.test(c)) return c
+  return currencySelectorDefaults.currencySelectorColor
+}
+
 export function renderCurrencySelector(
-  data: Partial<CurrencySelectorData>,
+  data: Partial<CurrencySelectorData> & { textColor?: string },
   // Spacing goes on the marker so it disappears with it when hidden.
   extraStyle = ''
 ): string {
   // Headers saved before this option existed have no value: treat as on.
   if (data.showCurrencySelector === false) return ''
-  const color =
-    data.currencySelectorColor || currencySelectorDefaults.currencySelectorColor
+  // No saved colour (header saved before the option existed) → follow the
+  // header's own text colour so it stays readable on dark headers.
+  const color = safeCurrencyColor(data.currencySelectorColor, data.textColor)
   return `<span data-rubikx-component="CurrencySelector" data-on-mount="loadCurrencySelector" data-text-color="${color}" style="display:none;align-items:center;flex-shrink:0;${extraStyle}"></span>`
 }

@@ -518,8 +518,9 @@ export function renderMegaMenuHeader(data: MegaMenuHeaderData): string {
         return `<a href="${btn.href}" style="${base}background:${bg};color:${btn.textColor};border:1.5px solid ${btn.borderColor};">${btn.label}</a>`
       }).join('')
     : ''
-  const buttonsEl = (signInEl || cartEl || ctaEl || balanceEl)
-    ? `<div style="display:flex;align-items:center;gap:1rem;">${signInEl}${ctaEl}${renderCurrencySelector(data)}${balanceEl}${cartEl}</div>`
+  const currencyEl = renderCurrencySelector(data)
+  const buttonsEl = (signInEl || cartEl || ctaEl || balanceEl || currencyEl)
+    ? `<div style="display:flex;align-items:center;gap:1rem;">${signInEl}${ctaEl}${currencyEl}${balanceEl}${cartEl}</div>`
     : ''
 
   const lowerJustifyMap: Record<string, string> = {
@@ -1588,7 +1589,6 @@ export const ru5DynamicNavbarDefaults: Ru5DynamicNavbarData = {
 }
 
 export const ru5DynamicNavbarFields: FieldConfig[] = [
-  ...currencySelectorFields,
   { key: '_h_font', label: 'Font', type: 'header' },
   fontField('fontFamily', 'Font Family'),
 
@@ -1660,6 +1660,7 @@ export const ru5DynamicNavbarFields: FieldConfig[] = [
 
   { key: 'showCart',    label: 'Show Cart Icon',  type: 'toggle' },
   { key: 'cartUrl',     label: 'Cart URL',        type: 'url'    },
+  ...currencySelectorFields,
 
   { key: '_h_layout', label: 'Layout', type: 'header' },
   { key: 'bgColor',         label: 'Background Colour',       type: 'color'   },
@@ -2245,6 +2246,8 @@ export const ru8NavbarDefaults: Ru8NavbarData = {
   showCart: true,
   ...balanceBadgesDefaults,
   ...currencySelectorDefaults,
+  // Dark (#1f2937) header by default: the shared dark default would vanish.
+  currencySelectorColor: '#ffffff',
   cartUrl: '/cart',
   cartIconColor: '#ffffff',
   cartPosition: 'inline',
